@@ -1,15 +1,8 @@
-import { animalIds, animals, type AnimalId } from '../../art/animals'
-import { foodIds, foods, type FoodId } from '../../art/foods'
-import { shapeIds, shapes, type ShapeId } from '../../art/shapes'
+import { animalIds } from '../../art/animals'
+import { foodIds } from '../../art/foods'
+import { shapeIds } from '../../art/shapes'
+import type { ThingId } from '../../art/things'
 import { shuffle } from '../../lib/shuffle'
-
-export type ThingId = AnimalId | FoodId | ShapeId
-
-export const things: Record<ThingId, { name: string; image: string }> = {
-  ...shapes,
-  ...animals,
-  ...foods,
-}
 
 export interface Board {
   /** 上面的影子，从左到右 */

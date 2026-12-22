@@ -1,18 +1,26 @@
 <script lang="ts">
+  import type { Snippet } from 'svelte'
+
   export type Mood = 'idle' | 'open' | 'chew' | 'no' | 'yay'
 
   let {
     mood,
-    belly,
-    look,
+    belly = 0,
+    look = { x: 0, y: 0 },
     mouth = $bindable(),
+    clothes,
+    headwear,
   }: {
     mood: Mood
     /** 0 到 1，吃得越多肚子越圆 */
-    belly: number
+    belly?: number
     /** 眼睛往哪边看，-1 到 1 */
-    look: { x: number; y: number }
+    look?: { x: number; y: number }
     mouth?: SVGGElement
+    /** 穿在身上、被头挡住一点的东西 */
+    clothes?: Snippet
+    /** 戴在头上的东西 */
+    headwear?: Snippet
   } = $props()
 </script>
 
@@ -25,6 +33,7 @@
     </g>
     <g fill="#f08ba6"><ellipse cx="104" cy="306" rx="28" ry="15" /><ellipse cx="196" cy="306" rx="28" ry="15" /></g>
     <g class="arms" fill="#ffb3c4"><ellipse cx="78" cy="222" rx="17" ry="30" transform="rotate(32 78 222)" /><ellipse cx="222" cy="222" rx="17" ry="30" transform="rotate(-32 222 222)" /></g>
+    {@render clothes?.()}
     <g class="head">
       <path d="M88 66Q72 16 98 18Q124 22 134 48Z" fill="#f08ba6" />
       <path d="M212 66Q228 16 202 18Q176 22 166 48Z" fill="#f08ba6" />
@@ -51,6 +60,7 @@
           <path d="M132 156q18 14 36 0" fill="none" stroke="#b54f6d" stroke-width="7" stroke-linecap="round" />
         {/if}
       </g>
+      {@render headwear?.()}
     </g>
   </g>
 </svg>

@@ -4,7 +4,7 @@
   import { instrumentArt } from '../../art/instruments'
   import { audioClock, playSound, speak } from '../../lib/audio'
   import { bass, fanfare, instruments, pop, shaker } from '../../lib/synth'
-  import { createTimers } from '../../lib/timers'
+  import { createTimers } from '../../lib/timers.svelte'
   import Party from '../../shell/Party.svelte'
   import type { GameProps } from '../types'
   import { band, pitches, songs } from './band'

@@ -1,0 +1,120 @@
+<script lang="ts">
+  import BigPig from '../../art/BigPig.svelte'
+  import brush from '../../art/things/brush.svg'
+  import sponge from '../../art/things/sponge.svg'
+  import { playSound, speak, stopSpeaking } from '../../lib/audio'
+  import { fanfare, pop } from '../../lib/synth'
+  import Party from '../../shell/Party.svelte'
+  import type { GameProps } from '../types'
+  import Dress from './Dress.svelte'
+  import Scrub from './Scrub.svelte'
+  import { clothesIds, wardrobe } from './wardrobe'
+
+  let { paused, onexit }: GameProps = $props()
+
+  type Scene = 'brush' | 'wash' | 'dress' | 'party'
+  let scene = $state<Scene>('brush')
+  let times = $state(0)
+
+  const stains = [
+    { x: 128, y: 226, r: 15 },
+    { x: 178, y: 214, r: 13 },
+    { x: 226, y: 230, r: 15 },
+    { x: 276, y: 220, r: 13 },
+    { x: 126, y: 312, r: 13 },
+    { x: 200, y: 322, r: 15 },
+    { x: 272, y: 310, r: 14 },
+  ]
+  const mud = [
+    { x: 96, y: 66, r: 15 },
+    { x: 212, y: 146, r: 17 },
+    { x: 78, y: 214, r: 14 },
+    { x: 150, y: 250, r: 21 },
+    { x: 196, y: 288, r: 14 },
+    { x: 104, y: 300, r: 15 },
+  ]
+
+  const guests = [
+    { name: '牙刷', image: brush },
+    { name: '海绵', image: sponge },
+    ...clothesIds.map((id) => wardrobe[id]),
+  ]
+
+  function go(next: Scene) {
+    scene = next
+    if (next === 'party') {
+      playSound(fanfare)
+      if (!paused) speak('小猪准备好啦！谢谢你！', 1.2)
+    } else playSound(pop(4))
+  }
+
+  function again() {
+    stopSpeaking()
+    times++
+    go('brush')
+  }
+</script>
+
+{#if scene === 'brush'}
+  <Scrub
+    {paused}
+    width={400}
+    height={400}
+    spots={stains}
+    color="#b9a23c"
+    tool={brush}
+    toolSize={150}
+    tip={{ x: 0.2, y: 0.6 }}
+    prompt="小猪起床啦，帮它刷刷牙吧！"
+    praise="牙齿白白的，真干净！"
+    ondone={() => go('wash')}
+  >
+    {#snippet children(done)}
+      <path d="M52 110Q18 4 76 8Q132 18 150 76Z" fill="#f08ba6" />
+      <path d="M348 110Q382 4 324 8Q268 18 250 76Z" fill="#f08ba6" />
+      <ellipse cx="200" cy="216" rx="186" ry="180" fill="#ffb3c4" />
+      <circle cx="48" cy="214" r="26" fill="#ff93ac" /><circle cx="352" cy="214" r="26" fill="#ff93ac" />
+      {#if done}
+        <path
+          d="M106 104q18-20 36 0M258 104q18-20 36 0"
+          fill="none"
+          stroke="#3b2b33"
+          stroke-width="9"
+          stroke-linecap="round"
+        />
+      {:else}
+        <g fill="#3b2b33"><circle cx="124" cy="98" r="15" /><circle cx="276" cy="98" r="15" /></g>
+        <g fill="#fff"><circle cx="129" cy="92" r="5" /><circle cx="281" cy="92" r="5" /></g>
+      {/if}
+      <ellipse cx="200" cy="128" rx="54" ry="36" fill="#f58ea8" />
+      <ellipse cx="182" cy="128" rx="9" ry="14" fill="#b54f6d" /><ellipse cx="218" cy="128" rx="9" ry="14" fill="#b54f6d" />
+      <rect x="74" y="180" width="252" height="176" rx="78" fill="#8c2f4a" />
+      <ellipse cx="200" cy="286" rx="70" ry="40" fill="#ff7f93" />
+      <g fill="#fff" stroke="#f0dfe4" stroke-width="3">
+        {#each { length: 4 }, i}
+          <rect x={102 + i * 49.500} y="188" width="47" height="56" rx="12" />
+          <rect x={102 + i * 49.500} y="296" width="47" height="48" rx="12" />
+        {/each}
+      </g>
+    {/snippet}
+  </Scrub>
+{:else if scene === 'wash'}
+  <Scrub
+    {paused}
+    width={300}
+    height={330}
+    spots={mud}
+    color="#8a5f3c"
+    tool={sponge}
+    toolSize={84}
+    prompt="小猪身上有泥巴，帮它洗一洗吧！"
+    praise="洗得香喷喷的！"
+    ondone={() => go('dress')}
+  >
+    {#snippet children(done)}<BigPig mood={done ? 'yay' : 'idle'} />{/snippet}
+  </Scrub>
+{:else if scene === 'dress'}
+  <Dress {paused} hue={times * 75} ondone={() => go('party')} />
+{:else}
+  <Party friends={guests} onpoke={(i) => speak(guests[i].name)} {onexit} onagain={again} />
+{/if}

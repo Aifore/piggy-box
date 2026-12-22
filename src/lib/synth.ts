@@ -212,6 +212,14 @@ export const twinkle = (height: number): Sound => (ctx, out, t) => {
   voice(ctx, out, t, { wave: 'triangle', pitch: [[0, f]], volume: [[0, 0], [0.01, 0.13], [0.22, 0]] })
 }
 
+/** 刷牙、擦洗的沙沙声 */
+export const scrub: Sound = (ctx, out, t) =>
+  voice(ctx, out, t, {
+    wave: 'noise',
+    filter: { type: 'bandpass', freq: [[0, 2600], [0.09, 3800]], q: 1.5 },
+    volume: [[0, 0], [0.03, 0.45], [0.1, 0]],
+  })
+
 export const swoosh: Sound = (ctx, out, t) =>
   voice(ctx, out, t, {
     wave: 'noise',

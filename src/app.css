@@ -33,7 +33,9 @@ body {
 #app {
   position: fixed;
   inset: 0;
+  /* hidden 仍可能被浏览器自动滚动（比如聚焦按钮时），clip 完全不会 */
   overflow: hidden;
+  overflow: clip;
 }
 
 button {

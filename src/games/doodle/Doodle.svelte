@@ -1,3 +1,8 @@
+<script module lang="ts">
+  /** 还没写完的保存。退出后马上重开时要等它，不然会读到旧画 */
+  let saving = Promise.resolve()
+</script>
+
 <script lang="ts">
   import { onMount } from 'svelte'
   import { animalIds, animals } from '../../art/animals'
@@ -41,7 +46,11 @@
    */
   let side = 0
   let ratio = 1
-  let dirty = false
+  /** 有没有还没存的改动 */
+  let changed = false
+  /** 上次的画读回来之前先不存，免得把它盖掉 */
+  let restored = false
+  let discarded = false
 
   const stampImages = animalIds.map((id) => {
     const image = new Image()
@@ -94,32 +103,48 @@
   }
 
   async function restore() {
+    await saving
     const saved = await recall<Picture>(KEY)
-    if (!saved || dirty) return
-    try {
-      const url = URL.createObjectURL(saved.image)
-      const image = new Image()
-      image.src = url
-      await image.decode()
-      if (!dirty) place(image, saved.side)
-      URL.revokeObjectURL(url)
-    } catch {
-      // 存坏了就从白纸开始
+    if (saved && !discarded) {
+      try {
+        const url = URL.createObjectURL(saved.image)
+        const image = new Image()
+        image.src = url
+        await image.decode()
+        URL.revokeObjectURL(url)
+        if (!discarded) {
+          // 可能已经画了几笔，旧画垫在下面
+          pen.globalCompositeOperation = 'destination-over'
+          place(image, saved.side)
+          pen.globalCompositeOperation = 'source-over'
+        }
+      } catch {
+        // 存坏了就从白纸开始
+      }
     }
+    restored = true
+    if (changed) saveSoon()
   }
 
   let saveTimer: ReturnType<typeof setTimeout> | undefined
   function saveSoon() {
-    dirty = true
+    changed = true
     clearTimeout(saveTimer)
-    saveTimer = setTimeout(save, 1500)
+    saveTimer = setTimeout(save, 500)
   }
 
   function save() {
-    if (!dirty) return
     clearTimeout(saveTimer)
+    if (!changed || !restored) return
+    changed = false
     const size = side
-    canvas.toBlob((image) => image && void keep(KEY, { image, side: size } satisfies Picture))
+    // 用 pen.canvas：退出之后 canvas 这个绑定就没有了
+    const blob = new Promise<Blob | null>((resolve) => pen.canvas.toBlob(resolve))
+    // 一个接一个写，后画的不会被先画的盖掉
+    saving = saving.then(async () => {
+      const image = await blob
+      if (image) await keep(KEY, { image, side: size } satisfies Picture)
+    })
   }
 
   interface Stroke {
@@ -239,6 +264,7 @@
   async function newPaper() {
     if (paused || flipping) return
     strokes.clear()
+    discarded = true
     playSound(swoosh)
     if (previous) {
       // 点错了，把刚才那张拿回来

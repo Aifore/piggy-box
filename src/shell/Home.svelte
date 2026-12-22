@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { MediaQuery } from 'svelte/reactivity'
   import { games } from '../games'
   import type { Game } from '../games/types'
   import { playSound, speak } from '../lib/audio'
@@ -8,6 +9,7 @@
   import ParentPanel from './ParentPanel.svelte'
   import Piggy from './Piggy.svelte'
 
+  const portrait = new MediaQuery('orientation: portrait')
   let settingsOpen = $state(false)
 
   function open(game: Game) {
@@ -17,6 +19,10 @@
     router.open(game.id)
   }
 </script>
+
+{#snippet pig()}
+  <div class="piggy"><Piggy /></div>
+{/snippet}
 
 <main inert={settingsOpen}>
   <h1>小猪盒子</h1>
@@ -28,9 +34,10 @@
         <span>{game.name}</span>
       </button>
     {/each}
+    {#if portrait.current}{@render pig()}{/if}
   </div>
 
-  <div class="piggy"><Piggy /></div>
+  {#if !portrait.current}{@render pig()}{/if}
 
   <div class="parent">
     <HoldButton label="家长设置，长按打开" onhold={() => (settingsOpen = true)}>家长长按</HoldButton>
@@ -43,44 +50,47 @@
 
 <style>
   main {
+    --gap: clamp(6px, 1.8vmin, 24px);
+    /* 竖屏一行三个，最后一行和小猪并排 */
+    --tile: min((100vw - 32px - 2 * var(--gap)) / 3, (100vh - 150px) / 5.1, 230px);
     position: absolute;
     inset: 0;
     display: grid;
-    grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
     justify-items: center;
-    gap: 2vmin;
-    padding: calc(var(--safe-top) + 20px) calc(var(--safe-right) + 16px) calc(var(--safe-bottom) + 16px)
-      calc(var(--safe-left) + 16px);
+    gap: 1.5vmin;
+    padding: calc(var(--safe-top) + 16px) calc(var(--safe-right) + 12px) calc(var(--safe-bottom) + 12px)
+      calc(var(--safe-left) + 12px);
   }
 
   h1 {
     margin: 0;
-    font-size: clamp(30px, 7vmin, 56px);
+    font-size: clamp(28px, 6.4vmin, 54px);
     font-weight: 800;
     letter-spacing: 0.08em;
   }
 
   .games {
-    width: 100%;
     max-height: 100%;
     align-self: center;
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: repeat(3, var(--tile));
     justify-content: center;
-    gap: clamp(8px, 3vmin, 32px);
-    padding: 8px 8px 16px;
+    gap: calc(var(--gap) + 4px) var(--gap);
+    padding: 4px 4px 14px;
     overflow-y: auto;
   }
 
   .game {
-    width: clamp(100px, 27vmin, 230px);
-    padding: clamp(8px, 2.4vmin, 20px) 0 clamp(6px, 1.6vmin, 14px);
-    border-radius: clamp(24px, 5vmin, 44px);
+    padding: 7% 0 5%;
+    border-radius: 22%/18%;
     background: var(--color);
     border: clamp(4px, 1vmin, 6px) solid #fff;
-    box-shadow: 0 8px 0 #4a344026;
-    font-size: clamp(16px, 3.6vmin, 30px);
+    box-shadow: 0 7px 0 #4a344026;
+    font-size: calc(var(--tile) * 0.16);
+    line-height: 1.3;
     font-weight: 700;
+    white-space: nowrap;
     transition: transform 0.12s;
   }
 
@@ -90,12 +100,15 @@
 
   .game img {
     display: block;
-    width: 72%;
-    margin: 0 auto 6px;
+    width: 74%;
+    margin: 0 auto 3%;
   }
 
   .piggy {
-    width: clamp(150px, 40vmin, 320px);
+    grid-column: 2 / 4;
+    align-self: end;
+    justify-self: center;
+    width: calc(var(--tile) * 1.2);
   }
 
   .parent {
@@ -104,24 +117,26 @@
     bottom: calc(var(--safe-bottom) + 14px);
   }
 
-  /* 横屏：小猪在左，游戏在右 */
+  /* 横屏：小猪在左，游戏在右边排两行 */
   @media (orientation: landscape) {
     main {
-      grid-template: auto minmax(0, 1fr) / minmax(0, 2fr) minmax(0, 3fr);
+      --tile: min((78vw - 40px - 4 * var(--gap)) / 5, (100vh - 90px) / 2.6, 230px);
+      grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) auto;
     }
 
     h1 {
       align-self: end;
+      font-size: clamp(22px, 4vw, 54px);
     }
 
     .games {
       grid-area: 1 / 2 / 3 / 3;
+      grid-template-columns: repeat(5, var(--tile));
     }
 
     .piggy {
       grid-area: 2 / 1;
-      align-self: end;
-      width: min(100%, 62vh, 360px);
+      width: min(100%, 60vh, 340px);
     }
   }
 </style>

@@ -1,5 +1,5 @@
 import { settings } from './settings.svelte'
-import type { Sound } from './synth'
+import { calls, type Sound } from './synth'
 
 let ctx: AudioContext | undefined
 let master: AudioNode | undefined
@@ -66,6 +66,13 @@ export function speak(text: string, delay = 0) {
   // 不延迟时必须同步调用：iOS 要求第一次说话发生在点击事件里
   if (delay > 0) pending = setTimeout(say, delay * 1000)
   else say()
+}
+
+/** 说名字；是动物的话先叫一声 */
+export function sayHello(id: string, name: string) {
+  const call = (calls as Partial<Record<string, Sound>>)[id]
+  if (call) playSound(call)
+  speak(name, call ? 0.8 : 0)
 }
 
 export function stopSpeaking() {

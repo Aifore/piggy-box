@@ -1,13 +1,13 @@
 <script lang="ts">
   import { untrack } from 'svelte'
+  import BigPig, { type Mood } from '../../art/BigPig.svelte'
   import { colors, foods, type FoodId } from '../../art/foods'
   import { playSound, speak, stopSpeaking } from '../../lib/audio'
   import { atRest, centerOf, Drags, flyTo, putBack, type DragItem } from '../../lib/drags'
   import { bloop, burp, calls, fanfare, hum, munch, pop } from '../../lib/synth'
-  import { createTimers } from '../../lib/timers'
+  import { createTimers } from '../../lib/timers.svelte'
   import Party from '../../shell/Party.svelte'
   import type { GameProps } from '../types'
-  import HungryPig, { type Mood } from './HungryPig.svelte'
   import { accepts, askFor, describe, makeRound, praise, redirect } from './menu'
 
   let { paused, onexit }: GameProps = $props()
@@ -235,7 +235,7 @@
   </button>
 
   <button class="pig" bind:this={pig} onpointerdown={pokePig} aria-label="小猪">
-    <HungryPig {mood} {look} belly={total / roundTotal} bind:mouth />
+    <BigPig {mood} {look} belly={total / roundTotal} bind:mouth />
   </button>
 
   <div class="table" style="--columns:{items.length === 4 ? 2 : 3}">

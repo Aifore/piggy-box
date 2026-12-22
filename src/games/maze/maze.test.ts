@@ -1,0 +1,17 @@
+import { expect, test } from 'vitest'
+import { around, makeMaze, route } from './maze'
+
+test('每一格都走得到，只有一条路，终点够远', () => {
+  for (let i = 0; i < 200; i++) {
+    const size = 3 + (i % 4)
+    const maze = makeMaze(size)
+    // 没有环、又全部连通：边数正好比格数少一
+    expect(maze.links.flat().length / 2).toBe(size * size - 1)
+    for (let cell = 0; cell < size * size; cell++) {
+      const path = route(maze, maze.start, cell)
+      expect(path[path.length - 1]).toBe(cell)
+      for (let k = 1; k < path.length; k++) expect(around(path[k - 1], size)).toContain(path[k])
+    }
+    expect(route(maze, maze.start, maze.goal).length).toBeGreaterThanOrEqual(size + 1)
+  }
+})

@@ -1,13 +1,13 @@
 <script lang="ts">
   import { untrack } from 'svelte'
-  import type { AnimalId } from '../../art/animals'
-  import { playSound, speak, stopSpeaking } from '../../lib/audio'
+  import { things, type ThingId } from '../../art/things'
+  import { playSound, sayHello, speak, stopSpeaking } from '../../lib/audio'
   import { atRest, centerOf, Drags, flyTo, type DragItem } from '../../lib/drags'
-  import { bloop, calls, fanfare, hum, pop } from '../../lib/synth'
-  import { createTimers } from '../../lib/timers'
+  import { bloop, fanfare, hum, pop } from '../../lib/synth'
+  import { createTimers } from '../../lib/timers.svelte'
   import Party from '../../shell/Party.svelte'
   import type { GameProps } from '../types'
-  import { makeRound, things, type ThingId } from './boards'
+  import { makeRound } from './boards'
 
   let { paused, onexit }: GameProps = $props()
 
@@ -99,20 +99,15 @@
       if (nearest.length > 0) miss(piece, nearest[0].id)
       return false
     },
-    tap: (piece) => sayHello(piece.id),
+    tap: (piece) => sayHello(piece.id, things[piece.id].name),
   })
-
-  function sayHello(id: ThingId) {
-    if (id in calls) playSound(calls[id as AnimalId])
-    speak(things[id].name, id in calls ? 0.8 : 0)
-  }
 
   function match(piece: Piece, element: HTMLElement) {
     flyTo(piece, element, centerOf(spots[piece.id]!))
     piece.state = 'done'
     hint = null
     playSound(pop(matched.length * 2))
-    sayHello(piece.id)
+    sayHello(piece.id, things[piece.id].name)
     if (complete) finishBoard()
     else waitForChild()
   }
@@ -205,7 +200,7 @@
 {#if party}
   <Party
     friends={guests.map((id) => things[id])}
-    onpoke={(i) => sayHello(guests[i])}
+    onpoke={(i) => sayHello(guests[i], things[guests[i]].name)}
     {onexit}
     onagain={again}
   />
