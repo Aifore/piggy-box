@@ -1,7 +1,8 @@
 <script lang="ts">
+  import { untrack } from 'svelte'
   import { animals } from '../../art/animals'
   import { care, type CareId } from '../../art/care'
-  import { playSound, sayHello, speak, stopSpeaking } from '../../lib/audio'
+  import { playSound, sayHello, speak } from '../../lib/audio'
   import { atRest, centerOf, Drags, type DragItem } from '../../lib/drags'
   import { bloop, calls, cough, fanfare, hum, pop } from '../../lib/synth'
   import { createReminder, createTimers, whileAwake } from '../../lib/timers.svelte'
@@ -9,7 +10,7 @@
   import type { GameProps } from '../types'
   import { ailments, complain, makeRound } from './patients'
 
-  let { paused, onexit }: GameProps = $props()
+  let { paused, level, ...ending }: GameProps = $props()
 
   interface Tool extends DragItem {
     id: CareId
@@ -17,8 +18,7 @@
     copy: number
   }
 
-  let level = $state(0)
-  let round = $state.raw(makeRound(0))
+  const round = untrack(() => makeRound(level))
   let index = $state(0)
   let treated = $state<CareId[]>([])
   let tools = $state<Tool[]>(lay(0))
@@ -130,17 +130,10 @@
     tell(level === 0, 0.8)
     reminder.restart()
   }
-
-  function again() {
-    stopSpeaking()
-    round = makeRound(++level)
-    party = false
-    start(0)
-  }
 </script>
 
 <div class={['game', { many: tools.length > 4 }]} style="--n:{tools.length}">
-  {#key `${level}-${index}`}
+  {#key index}
     <button
       class={['bed', need, { well, refusing }]}
       bind:this={bed}
@@ -167,6 +160,10 @@
             <g class="puffs" fill="#fff" stroke="#c9d6e2" stroke-width="4"><circle cx="298" cy="168" r="15" /><circle cx="324" cy="152" r="11" /><circle cx="326" cy="182" r="9" /></g>
           {:else if need === 'scarf'}
             <g class="flakes" stroke="#7fc4ec" stroke-width="7" stroke-linecap="round"><path d="M92 66v26M81 72l22 14M81 86l22-14M308 60v26M297 66l22 14M297 80l22-14" /></g>
+          {:else if need === 'brush'}
+            <g><path d="M160 166q40 34 80 0v14q-40 34-80 0Z" fill="#fff" stroke="#8a7480" stroke-width="4" /><g class="hot" fill="#b9a23c"><circle cx="180" cy="182" r="7" /><circle cx="204" cy="188" r="8" /><circle cx="226" cy="181" r="6" /></g></g>
+          {:else if need === 'sponge'}
+            <g class="mud" fill="#8a5f3c"><circle cx="146" cy="88" r="15" /><circle cx="160" cy="80" r="9" /><circle cx="250" cy="154" r="16" /><circle cx="238" cy="166" r="9" /><circle cx="150" cy="172" r="12" /><circle cx="236" cy="72" r="11" /></g>
           {/if}
           {#if treated.includes('patch')}<image class="put" href={care.patch.image} x="163" y="36" width="74" height="74" />{/if}
           {#if treated.includes('bandage')}<image class="put" href={care.bandage.image} x="230" y="46" width="56" height="56" />{/if}
@@ -211,8 +208,8 @@
   <Party
     friends={round.map((p) => animals[p.animal])}
     onpoke={(i) => sayHello(round[i].animal, animals[round[i].animal].name)}
-    {onexit}
-    onagain={again}
+    {level}
+    {...ending}
   />
 {/if}
 

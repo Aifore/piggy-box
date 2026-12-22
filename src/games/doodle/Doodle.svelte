@@ -4,15 +4,16 @@
 </script>
 
 <script lang="ts">
-  import { onMount } from 'svelte'
+  import { onMount, untrack } from 'svelte'
   import { animalIds, animals } from '../../art/animals'
   import { colors } from '../../art/foods'
   import { playSound, speak } from '../../lib/audio'
   import { keep, recall } from '../../lib/keep'
   import { calls, pop, swoosh, twinkle } from '../../lib/synth'
   import type { GameProps } from '../types'
+  import { pages } from './pages'
 
-  let { paused }: GameProps = $props()
+  let { paused, level, onfinish }: GameProps = $props()
 
   const crayons = [
     { id: 'red', ...colors.red },
@@ -28,13 +29,26 @@
     image: Blob
     /** 画布边长（CSS 像素） */
     side: number
+    /** 纸上印的是第几页，线条画了多大。自由画的时候没有 */
+    page?: number
+    art?: number
   }
-  const KEY = 'doodle'
+  /** 每一关各存一张。第一关沿用以前的名字，老的画还在 */
+  const KEY = untrack(() => (level === 0 ? 'doodle' : `doodle-${level}`))
+  /** 一共画了这么长（像素），就算玩过这一关 */
+  const ENOUGH = 700
 
   let tool = $state<Tool>('red')
   let stamp = $state(0)
   /** 刚换下来的那张，还没画新的之前可以拿回来 */
-  let previous = $state.raw<HTMLCanvasElement | null>(null)
+  let previous = $state.raw<{ canvas: HTMLCanvasElement; page: number } | null>(null)
+  const book = $derived(pages[level])
+  let page = $state(0)
+  /** 线条的边长。定下来就不再变，转屏后涂的颜色才对得上 */
+  let art = $state(0)
+  let drawn = 0
+  /** 换过去的每一页都留着，翻一圈回来还在 */
+  const sheets = new Map<number, HTMLCanvasElement>()
   let flipping = $state(false)
 
   let paper: HTMLElement
@@ -62,10 +76,11 @@
   onMount(() => {
     pen = canvas.getContext('2d')!
     grow()
+    art = Math.min(innerWidth, innerHeight) * 0.86
     const observer = new ResizeObserver(grow)
     observer.observe(paper)
     void restore()
-    speak('来画画吧！', 1.3)
+    speak(book[page].say, 1.3)
 
     const hide = () => document.hidden && save(true)
     document.addEventListener('visibilitychange', hide)
@@ -114,6 +129,8 @@
         await image.decode()
         URL.revokeObjectURL(url)
         if (!discarded) {
+          page = (saved.page ?? 0) % book.length
+          art = saved.art ?? art
           // 可能已经画了几笔，旧画垫在下面
           pen.globalCompositeOperation = 'destination-over'
           place(image, saved.side)
@@ -146,19 +163,20 @@
     if (version === written || !restored) return
     const size = side
     const at = version
+    const sheet = { page, art }
     // 用 pen.canvas：退出之后 canvas 这个绑定就没有了
-    if (leaving) write(encodeNow(pen.canvas), size, at)
+    if (leaving) write({ image: encodeNow(pen.canvas), side: size, ...sheet }, at)
     else
       pen.canvas.toBlob((image) => {
         // 压缩的时候可能已经退出，并且存过更新的了
-        if (image && at > written) write(image, size, at)
+        if (image && at > written) write({ image, side: size, ...sheet }, at)
       })
   }
 
   /** 一个接一个写，后画的不会被先画的盖掉 */
-  function write(image: Blob, size: number, at: number) {
+  function write(picture: Picture, at: number) {
     written = at
-    saving = saving.then(() => keep(KEY, { image, side: size } satisfies Picture))
+    saving = saving.then(() => keep(KEY, picture))
   }
 
   interface Stroke {
@@ -201,7 +219,9 @@
     const coalesced = event.getCoalescedEvents?.() ?? []
     for (const each of coalesced.length > 0 ? coalesced : [event]) {
       const { x, y } = position(each)
-      stroke.travel += Math.hypot(x - stroke.x, y - stroke.y)
+      const step = Math.hypot(x - stroke.x, y - stroke.y)
+      stroke.travel += step
+      if (drawn < ENOUGH && (drawn += step) >= ENOUGH) onfinish()
       if (tool === 'stamp') {
         stroke.x = x
         stroke.y = y
@@ -283,12 +303,15 @@
     if (previous) {
       // 点错了，把刚才那张拿回来
       clear()
-      place(previous, (previous.width / canvas.width) * side)
+      place(previous.canvas, (previous.canvas.width / canvas.width) * side)
+      page = previous.page
       previous = null
       speak('拿回来啦！')
     } else {
-      speak('换一张新的纸！')
-      const old = copy(canvas)
+      const next = (page + 1) % book.length
+      speak(book.length > 1 ? `换一张！${book[next].say}` : '换一张新的纸！')
+      const old = { canvas: copy(canvas), page }
+      sheets.set(page, old.canvas)
       flipping = true
       await canvas
         .animate(
@@ -301,7 +324,11 @@
         .finished.catch(() => {})
       flipping = false
       clear()
-      previous = old
+      page = next
+      const sheet = book.length > 1 && sheets.get(next)
+      if (sheet) place(sheet, (sheet.width / canvas.width) * side)
+      // 只有一张白纸时，再点一下是拿回刚才的画
+      if (book.length === 1) previous = old
     }
     saveSoon()
   }
@@ -323,6 +350,12 @@
     onpointercancel={onup}
   >
     <canvas bind:this={canvas}></canvas>
+    {#if book[page].lines && !flipping}
+      <!-- 线条盖在颜色上面，怎么涂都看得见 -->
+      <svg class="lines" viewBox="0 0 400 400" style="width:{art}px" aria-hidden="true">
+        {@html book[page].lines}
+      </svg>
+    {/if}
   </div>
 
   <div class="tools">
@@ -402,6 +435,19 @@
     left: 50%;
     top: 50%;
     transform: translate(-50%, -50%);
+    pointer-events: none;
+  }
+
+  .lines {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    fill: none;
+    stroke: #6b5a66;
+    stroke-width: 7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
     pointer-events: none;
   }
 

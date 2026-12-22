@@ -1,4 +1,5 @@
 import { svgImage } from '../../lib/svg'
+import type { PerLevel } from '../../lib/levels.svelte'
 import { shuffle } from '../../lib/shuffle'
 
 export type Point = readonly [x: number, y: number]
@@ -15,6 +16,14 @@ export interface Figure {
 
 const face = (x: number, y: number, gap: number) =>
   `<g fill="#3b2b33"><circle cx="${x - gap}" cy="${y}" r="11"/><circle cx="${x + gap}" cy="${y}" r="11"/></g><path d="M${x - 14} ${y + 22}q14 15 28 0" fill="none" stroke="#3b2b33" stroke-width="7" stroke-linecap="round"/>`
+
+/** 一圈尖角：外圈、内圈交替，从正上方开始 */
+const ring = (count: number, outer: number, inner: number, middle: number) =>
+  Array.from({ length: count }, (_, i): Point => {
+    const angle = (i * 2 * Math.PI) / count
+    const radius = i % 2 ? inner : outer
+    return [Math.round(200 + Math.sin(angle) * radius), Math.round(middle - Math.cos(angle) * radius)]
+  })
 
 export const figures = {
   icecream: {
@@ -114,13 +123,45 @@ export const figures = {
   },
   star: {
     name: '大星星',
-    points: Array.from({ length: 10 }, (_, i): Point => {
-      const angle = (i * Math.PI) / 5
-      const radius = i % 2 ? 84 : 172
-      return [Math.round(200 + Math.sin(angle) * radius), Math.round(212 - Math.cos(angle) * radius)]
-    }),
+    points: ring(10, 172, 84, 212),
     fill: '#ffd033',
     front: face(200, 200, 32),
+  },
+  tree: {
+    name: '圣诞树',
+    points: [[200, 40], [325, 160], [240, 160], [350, 275], [240, 275], [240, 360], [160, 360], [160, 275], [50, 275], [160, 160], [75, 160]],
+    fill: '#5cb856',
+    front:
+      '<path d="M153 282H247V367H153Z" fill="#a8693d"/><path d="M118 146q82 40 164 0M92 258q108 44 216 0" fill="none" stroke="#ffe27a" stroke-width="9" stroke-linecap="round"/><path d="M200 8 210 30 234 33 216 49 221 73 200 61 179 73 184 49 166 33 190 30Z" fill="#ffd033"/><g fill="#ec4141"><circle cx="200" cy="120" r="12"/><circle cx="150" cy="226" r="12"/><circle cx="252" cy="224" r="12"/></g><g fill="#6cb8ff"><circle cx="200" cy="206" r="12"/><circle cx="110" cy="262" r="10"/><circle cx="292" cy="262" r="10"/></g>',
+  },
+  plane: {
+    name: '飞机',
+    points: [[200, 35], [242, 110], [365, 215], [242, 230], [242, 312], [312, 364], [88, 364], [158, 312], [158, 230], [35, 215], [158, 110]],
+    fill: '#8ecbff',
+    front:
+      '<path d="M242 110 365 215 242 230ZM158 110 35 215 158 230Z" fill="#5b9be0"/><path d="M200 44Q226 72 232 108H168Q174 72 200 44Z" fill="#fff"/><g fill="#fff"><circle cx="200" cy="150" r="13"/><circle cx="200" cy="192" r="13"/><circle cx="200" cy="234" r="13"/></g><path d="M200 300V360" stroke="#5b9be0" stroke-width="13" stroke-linecap="round"/>',
+  },
+  sun: {
+    name: '太阳',
+    points: ring(12, 165, 100, 200),
+    fill: '#ffb01f',
+    front: `<circle cx="200" cy="200" r="92" fill="#ffd84a"/><g fill="#ff9d4d"><circle cx="140" cy="220" r="13"/><circle cx="260" cy="220" r="13"/></g>${face(200, 190, 34)}`,
+  },
+  flower: {
+    name: '大红花',
+    points: ring(14, 165, 98, 200),
+    fill: '#ff6f8f',
+    front: `<g fill="none" stroke="#ffb3c4" stroke-width="8" stroke-linecap="round">${ring(14, 138, 138, 200)
+      .filter((_, i) => i % 2 === 0)
+      .map(([x, y]) => `<path d="M200 200 ${x} ${y}"/>`)
+      .join('')}</g><circle cx="200" cy="200" r="70" fill="#ffd84a"/>${face(200, 190, 28)}`,
+  },
+  butterfly: {
+    name: '蝴蝶',
+    points: [[200, 120], [275, 45], [360, 75], [340, 175], [265, 210], [330, 290], [260, 355], [200, 270], [140, 355], [70, 290], [135, 210], [60, 175], [40, 75], [125, 45]],
+    fill: '#b79bff',
+    front:
+      '<g fill="#ffd84a"><circle cx="296" cy="112" r="27"/><circle cx="104" cy="112" r="27"/></g><g fill="#ff9fbd"><circle cx="268" cy="288" r="22"/><circle cx="132" cy="288" r="22"/></g><path d="M200 118Q196 70 168 62M200 118Q204 70 232 62" fill="none" stroke="#4a3440" stroke-width="8" stroke-linecap="round"/><rect x="183" y="112" width="34" height="164" rx="17" fill="#6b4a9e"/>',
   },
 } as const satisfies Record<string, Figure>
 
@@ -136,10 +177,13 @@ export function figureImage(id: FigureId) {
 }
 
 /** 每一局三幅，[最少, 最多] 几颗星星 */
-const sizes = [
+const sizes: PerLevel<readonly (readonly [least: number, most: number])[]> = [
   [[3, 3], [4, 4], [5, 5]],
   [[5, 5], [7, 7], [7, 7]],
   [[7, 7], [8, 8], [9, 10]],
+  [[8, 8], [9, 10], [11, 11]],
+  [[9, 10], [11, 11], [12, 14]],
+  [[11, 11], [12, 14], [12, 14]],
 ]
 
 export function makeRound(
@@ -149,7 +193,7 @@ export function makeRound(
 ): FigureId[] {
   const pool = shuffle(figureIds, random).sort((a, b) => Number(avoid.includes(a)) - Number(avoid.includes(b)))
   const chosen: FigureId[] = []
-  for (const [least, most] of sizes[Math.min(level, sizes.length - 1)])
+  for (const [least, most] of sizes[level])
     chosen.push(
       pool.find((id) => {
         const count = figures[id].points.length

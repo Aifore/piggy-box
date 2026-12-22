@@ -1,18 +1,28 @@
 <script lang="ts">
-  /** 一局结束时的庆祝，各个游戏通用 */
+  import { onMount } from 'svelte'
+  import { LEVELS } from '../lib/levels.svelte'
+
+  /** 一关结束时的庆祝，各个游戏通用 */
   let {
     friends,
     onpoke,
-    onagain,
+    level,
+    onfinish,
+    onplay,
     onexit,
   }: {
     /** 站出来跳舞的动物、食物等 */
     friends: readonly { name: string; image: string }[]
     /** 点了第几个 */
     onpoke: (index: number) => void
-    onagain: () => void
+    /** 下面几个和游戏收到的一样，原样传进来 */
+    level: number
+    onfinish: () => void
+    onplay: (level: number) => void
     onexit: () => void
   } = $props()
+
+  onMount(() => onfinish())
 
   const colors = ['#ff8fb1', '#ffc24d', '#7ddc7a', '#6cb8ff', '#b79bff']
   const confetti = Array.from({ length: 40 }, (_, i) => ({
@@ -40,9 +50,14 @@
 
   <!-- 晚一点才出现，免得孩子还在连续点的时候误触 -->
   <div class="next">
-    <button class="round again" onclick={onagain} aria-label="再玩一次">
+    <button class="round again" onclick={() => onplay(level)} aria-label="再玩一次">
       <svg viewBox="0 0 48 48"><path d="M37 16A16 16 0 1 0 40 27M38 7v10H28" /></svg>
     </button>
+    {#if level < LEVELS - 1}
+      <button class="round forward" onclick={() => onplay(level + 1)} aria-label="下一关">
+        <svg viewBox="0 0 48 48"><path d="M8 24h31M26 11l13 13-13 13" /></svg>
+      </button>
+    {/if}
     <button class="round" onclick={onexit} aria-label="回首页">
       <svg viewBox="0 0 48 48"><path d="M7 24 24 9l17 15M12 21v18h24V21" /></svg>
     </button>
@@ -91,7 +106,7 @@
 
   .next {
     display: flex;
-    gap: 6vmin;
+    gap: 5vmin;
     animation: rise 0.6s 2s cubic-bezier(0.3, 1.6, 0.5, 1) backwards;
   }
 
@@ -104,8 +119,14 @@
   }
 
   .round.again {
+    background: #6cb8ff;
+    box-shadow: 0 7px 0 #3f8ad6;
+  }
+
+  .round.forward {
     background: #58bd55;
     box-shadow: 0 7px 0 #3c943a;
+    animation: beckon 0.9s 3s ease-in-out infinite;
   }
 
   .round:active {
@@ -148,6 +169,12 @@
     from {
       transform: translateY(60vh);
       visibility: hidden;
+    }
+  }
+
+  @keyframes beckon {
+    50% {
+      scale: 1.1;
     }
   }
 

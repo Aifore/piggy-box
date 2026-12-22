@@ -1,6 +1,14 @@
+<script module lang="ts">
+  import type { PictureId } from '../../art/pictures'
+
+  /** 上一局拼过的，这一局尽量不重复 */
+  let last: readonly PictureId[] = []
+</script>
+
 <script lang="ts">
+  import { untrack } from 'svelte'
   import { pictures } from '../../art/pictures'
-  import { playSound, speak, stopSpeaking } from '../../lib/audio'
+  import { playSound, speak } from '../../lib/audio'
   import { atRest, centerOf, Drags, flyTo, type DragItem } from '../../lib/drags'
   import { bloop, fanfare, hum, pop } from '../../lib/synth'
   import { createReminder, createTimers, whileAwake } from '../../lib/timers.svelte'
@@ -9,14 +17,14 @@
   import { makeRound, outline, SIDE, toPath } from './jigsaw'
   import Piece from './Piece.svelte'
 
-  let { paused, onexit }: GameProps = $props()
+  let { paused, level, ...ending }: GameProps = $props()
 
   interface Item extends DragItem {
     at: number
   }
 
-  let level = $state(0)
-  let round = $state.raw(makeRound(0))
+  const round = untrack(() => makeRound(level, Math.random, last))
+  last = round.map((p) => p.picture)
   let index = $state(0)
   let items = $state<Item[]>(lay(0))
   let hint = $state(-1)
@@ -137,17 +145,6 @@
     if (!paused) ask(0.4)
   }
 
-  function again() {
-    stopSpeaking()
-    round = makeRound(
-      ++level,
-      Math.random,
-      round.map((p) => p.picture),
-    )
-    party = false
-    start(0)
-  }
-
   function onclick(event: MouseEvent, item: Item) {
     if (event.detail === 0 && !paused && item.state === 'ready')
       place(item, event.currentTarget as HTMLElement)
@@ -159,9 +156,9 @@
   })
 </script>
 
-<div class="game" style="--columns:{puzzle.columns};--rows:{puzzle.rows}">
+<div class={['game', { many: items.length > 9 }]} style="--columns:{puzzle.columns};--rows:{puzzle.rows}">
   <div class={['board', { complete }]} bind:this={board}>
-    {#key `${level}-${index}`}
+    {#key index}
       <img src={picture.image} alt={picture.name} draggable="false" />
       <svg viewBox="0 0 {SIDE} {SIDE}" aria-hidden="true">
         {#each items as item (item.at)}
@@ -182,7 +179,7 @@
   </div>
 
   <div class="tray">
-    {#each items as item, i (`${level}-${index}-${item.at}`)}
+    {#each items as item, i (`${index}-${item.at}`)}
       <button
         class={['piece', item.state, { hint: hint === item.at }]}
         style="--x:{item.x}px;--y:{item.y}px;--i:{i}"
@@ -205,14 +202,16 @@
   <Party
     friends={round.map((p) => pictures[p.picture])}
     onpoke={(i) => speak(pictures[round[i].picture].name)}
-    {onexit}
-    onagain={again}
+    {level}
+    {...ending}
   />
 {/if}
 
 <style>
   .game {
     --board: min(76vw, 38vh, 560px);
+    /* 托盘里每块之间空多少，相对画板的大小 */
+    --space: 0.06;
     position: absolute;
     inset: 0;
     display: flex;
@@ -222,6 +221,10 @@
     padding: calc(var(--safe-top) + 80px) calc(var(--safe-right) + 12px) calc(var(--safe-bottom) + 12px)
       calc(var(--safe-left) + 12px);
     touch-action: none;
+  }
+
+  .many {
+    --space: 0.034;
   }
 
   .board {
@@ -280,7 +283,7 @@
     flex-wrap: wrap;
     justify-content: center;
     align-content: center;
-    gap: calc(var(--board) * 0.06);
+    gap: calc(var(--board) * var(--space));
     /* 正好放得下所有拼图块，包括凸出来的部分 */
     max-width: 100%;
     width: calc(var(--board) * 1.5);
@@ -318,7 +321,7 @@
 
   @media (orientation: landscape) {
     .game {
-      --board: min(39vw, 84vh, 640px);
+      --board: min(39vw, 78vh, 640px);
       flex-direction: row;
       padding-top: calc(var(--safe-top) + 14px);
       padding-left: calc(var(--safe-left) + 78px);

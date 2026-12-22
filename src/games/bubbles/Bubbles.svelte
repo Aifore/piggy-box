@@ -1,18 +1,21 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { animalIds, animals, type AnimalId } from '../../art/animals'
+  import { animals, type AnimalId } from '../../art/animals'
   import { playSound, speak } from '../../lib/audio'
   import { bloop, calls, fanfare, pop } from '../../lib/synth'
   import Party from '../../shell/Party.svelte'
   import type { GameProps } from '../types'
   import { Painter } from './painter'
-  import { World, type Pop } from './world'
+  import { plans, World, type Pop } from './world'
 
-  let { paused, onexit }: GameProps = $props()
+  let { paused, level, ...ending }: GameProps = $props()
 
   let canvas: HTMLCanvasElement
   let world: World
-  let found = $state<AnimalId[]>([])
+  const plan = $derived(plans[level])
+  /** 要找的动物，以及每只找到了几次 */
+  let wanted = $state.raw<readonly AnimalId[]>([])
+  let found = $state<Partial<Record<AnimalId, number>>>({})
   let party = $state(false)
   let partyTimer: ReturnType<typeof setTimeout> | undefined
   let step = 0
@@ -20,7 +23,9 @@
 
   onMount(() => {
     const painter = new Painter(canvas)
-    world = new World(canvas.clientWidth, canvas.clientHeight)
+    world = new World(canvas.clientWidth, canvas.clientHeight, plan)
+    wanted = world.wanted
+    speak('戳泡泡，把上面的小动物都找出来！', 1.3)
 
     const fit = () => {
       const { clientWidth: width, clientHeight: height } = canvas
@@ -57,12 +62,12 @@
     playSound(calls[animal], 0.08)
     speak(animals[animal].name, 0.9)
     if (!result.isNew) return
-    found.push(animal)
+    found[animal] = world.found.get(animal)
     if (world.complete) {
       partyTimer = setTimeout(() => {
         party = true
         playSound(fanfare)
-        speak('太棒啦！小动物都找到啦！', 1.2)
+        if (!paused) speak('太棒啦！小动物都找到啦！', 1.2)
       }, 1800)
     }
   }
@@ -93,30 +98,29 @@
     const result = world.popAny()
     if (result) celebrate(result)
   }
-
-  function again() {
-    world.restart()
-    found = []
-    party = false
-  }
 </script>
 
 <svelte:window {onkeydown} onpointerup={onup} onpointercancel={onup} />
 
 <canvas bind:this={canvas} onpointerdown={ondown} onpointermove={onmove}></canvas>
 
-<div class="friends" aria-label="找到了 {found.length} 个小动物">
-  {#each animalIds as id (id)}
-    <img src={animals[id].image} alt="" class={{ found: found.includes(id) }} />
+<div class="friends" aria-label="要找的小动物">
+  {#each wanted as id (id)}
+    <span>
+      <img src={animals[id].image} alt="" class={{ found: (found[id] ?? 0) >= plan.each }} />
+      {#if plan.each > 1}
+        <b>{#each { length: plan.each }, i}<i class={{ on: i < (found[id] ?? 0) }}></i>{/each}</b>
+      {/if}
+    </span>
   {/each}
 </div>
 
 {#if party}
   <Party
-    friends={animalIds.map((id) => animals[id])}
-    onpoke={(i) => playSound(calls[animalIds[i]])}
-    {onexit}
-    onagain={again}
+    friends={wanted.map((id) => animals[id])}
+    onpoke={(i) => playSound(calls[wanted[i]])}
+    {level}
+    {...ending}
   />
 {/if}
 
@@ -144,10 +148,32 @@
     pointer-events: none;
   }
 
-  .friends img {
-    width: 0;
+  .friends span {
     flex: 0 1 52px;
     min-width: 0;
+  }
+
+  .friends b {
+    display: flex;
+    justify-content: center;
+    gap: 3px;
+  }
+
+  .friends i {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    border: 2px solid #fff;
+    background: #4a344033;
+  }
+
+  .friends i.on {
+    background: #58bd55;
+  }
+
+  .friends img {
+    display: block;
+    width: 100%;
     filter: brightness(0);
     opacity: 0.16;
   }

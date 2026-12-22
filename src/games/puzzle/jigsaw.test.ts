@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { makeRound, outline, SIDE, toPath } from './jigsaw'
 
-const sizes = [[2, 1], [2, 2], [3, 2], [3, 3]]
+const sizes = [[2, 1], [2, 2], [3, 2], [3, 3], [4, 3], [4, 4]]
 
 test('相邻两块的边完全重合，四周是直的', () => {
   for (const [columns, rows] of sizes)
@@ -29,6 +29,6 @@ test('一局三幅不重样，下一局先换没拼过的', () => {
     const first = makeRound(0).map((p) => p.picture)
     expect(new Set(first).size).toBe(3)
     const second = makeRound(1, Math.random, first).map((p) => p.picture)
-    expect(second.filter((p) => first.includes(p))).toHaveLength(1)
+    expect(second.filter((p) => first.includes(p))).toHaveLength(0)
   }
 })

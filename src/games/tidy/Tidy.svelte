@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { playSound, speak, stopSpeaking } from '../../lib/audio'
+  import { untrack } from 'svelte'
+  import { playSound, speak } from '../../lib/audio'
   import { atRest, centerOf, Drags, flyTo, type DragItem } from '../../lib/drags'
   import { bloop, fanfare, hum, pop } from '../../lib/synth'
   import { createReminder, createTimers, whileAwake } from '../../lib/timers.svelte'
@@ -7,7 +8,7 @@
   import type { GameProps } from '../types'
   import { makeRound, pickGuests, type Toy } from './boards'
 
-  let { paused, onexit }: GameProps = $props()
+  let { paused, level, ...ending }: GameProps = $props()
 
   interface Item extends DragItem {
     toy: Toy
@@ -15,8 +16,7 @@
     turn: number
   }
 
-  let level = $state(0)
-  let round = $state.raw(makeRound(0))
+  const round = untrack(() => makeRound(level))
   let index = $state(0)
   let items = $state<Item[]>(lay(0))
   /** 提示哪个箱子 */
@@ -126,18 +126,11 @@
     speak(board.ask, 0.5)
     reminder.restart()
   }
-
-  function again() {
-    stopSpeaking()
-    round = makeRound(++level)
-    party = false
-    start(0)
-  }
 </script>
 
-<div class="game" style="--boxes:{board.boxes.length};--toys:{items.length}">
+<div class={['game', { many: items.length > 8 }]} style="--boxes:{board.boxes.length};--toys:{items.length};--half:{Math.ceil(items.length / 2)}">
   <div class="floor" style="--columns:{items.length > 6 ? 4 : items.length > 4 ? 3 : 2}">
-    {#each items as item, i (`${level}-${index}-${item.toy.name}`)}
+    {#each items as item, i (`${index}-${item.toy.name}`)}
       <button
         class={['toy', item.state]}
         style="--x:{item.x}px;--y:{item.y}px;--i:{i};--turn:{item.turn}deg"
@@ -165,7 +158,7 @@
   </div>
 
   <div class="boxes">
-    {#each board.boxes as box, i (`${level}-${index}-${i}`)}
+    {#each board.boxes as box, i (`${index}-${i}`)}
       <div
         class={['box', { small: box.small, hint: hint === i, shaking: shaking === i }]}
         style="--paint:{box.paint}"
@@ -186,7 +179,7 @@
 </div>
 
 {#if party}
-  <Party friends={guests} onpoke={(i) => speak(guests[i].name)} {onexit} onagain={again} />
+  <Party friends={guests} onpoke={(i) => speak(guests[i].name)} {level} {...ending} />
 {/if}
 
 <style>
@@ -335,6 +328,16 @@
     .floor {
       grid-template-columns: repeat(var(--toys), var(--size));
       gap: 10px;
+    }
+
+    /* 一排放不下就排两排 */
+    .many {
+      --size: min(13vw, 23vh, 170px);
+      --box: min((100vw - 120px) / var(--boxes) - 16px, 36vh, 280px);
+    }
+
+    .many .floor {
+      grid-template-columns: repeat(var(--half), var(--size));
     }
   }
 

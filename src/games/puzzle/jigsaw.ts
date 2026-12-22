@@ -1,4 +1,5 @@
 import { pictureIds, type PictureId } from '../../art/pictures'
+import type { PerLevel } from '../../lib/levels.svelte'
 import { shuffle } from '../../lib/shuffle'
 
 /** 图画边长 */
@@ -13,10 +14,13 @@ export interface Puzzle {
 }
 
 /** 每一局三幅，[列, 行] */
-const sizes = [
+const sizes: PerLevel<readonly (readonly [columns: number, rows: number])[]> = [
   [[2, 1], [2, 2], [2, 2]],
   [[2, 2], [3, 2], [3, 2]],
   [[3, 2], [3, 2], [3, 3]],
+  [[3, 3], [3, 3], [4, 3]],
+  [[3, 3], [4, 3], [4, 3]],
+  [[4, 3], [4, 3], [4, 4]],
 ]
 
 export function makeRound(
@@ -28,7 +32,7 @@ export function makeRound(
   const chosen = shuffle(pictureIds, random).sort(
     (a, b) => Number(avoid.includes(a)) - Number(avoid.includes(b)),
   )
-  return sizes[Math.min(level, sizes.length - 1)].map(([columns, rows], i) => ({
+  return sizes[level].map(([columns, rows], i) => ({
     picture: chosen[i],
     columns,
     rows,

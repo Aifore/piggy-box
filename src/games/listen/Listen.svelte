@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte'
   import { playSound, speak, stopSpeaking } from '../../lib/audio'
   import { settings } from '../../lib/settings.svelte'
   import { fanfare, hum, pop, swoosh } from '../../lib/synth'
@@ -7,10 +8,9 @@
   import type { GameProps } from '../types'
   import { makeRound, voiceArt, voiceOf, type VoiceId } from './quiz'
 
-  let { paused, onexit }: GameProps = $props()
+  let { paused, level, ...ending }: GameProps = $props()
 
-  let level = $state(0)
-  let round = $state.raw(makeRound(0))
+  const round = untrack(() => makeRound(level))
   let index = $state(0)
   let found = $state(false)
   /** 门缝里露出影子 */
@@ -117,17 +117,10 @@
     playSound(pop(at))
     if (!paused) begin(0.5)
   }
-
-  function again() {
-    stopSpeaking()
-    round = makeRound(++level)
-    party = false
-    start(0)
-  }
 </script>
 
-<div class="game" style="--n:{question.choices.length}">
-  {#key `${level}-${index}`}
+<div class={['game', { many: question.choices.length > 4 }]}>
+  {#key index}
     <button
       class={['barn', { found, calling, shadow }]}
       aria-label="再听一遍"
@@ -182,8 +175,8 @@
       playSound(voiceOf(round[i].answer))
       speak(voiceArt[round[i].answer].name, 1.3)
     }}
-    {onexit}
-    onagain={again}
+    {level}
+    {...ending}
   />
 {/if}
 
@@ -279,6 +272,15 @@
     gap: min(2.4vh, 26px) min(5vw, 34px);
   }
 
+  .many {
+    --card: min(28vw, 17vh, 200px);
+  }
+
+  .many .cards {
+    grid-template-columns: repeat(3, var(--card));
+    gap: min(2.4vh, 22px) min(3vw, 22px);
+  }
+
   .card {
     width: var(--card);
     height: var(--card);
@@ -330,6 +332,14 @@
 
     .barn {
       width: min(42vw, 88vh, 640px);
+    }
+
+    .many {
+      --card: min(14.5vw, 36vh, 230px);
+    }
+
+    .many .barn {
+      width: min(38vw, 88vh, 640px);
     }
 
     .card:last-child:nth-child(odd) {

@@ -5,15 +5,22 @@ export interface Tier {
   height: number
 }
 
-/** 三层蛋糕，从下到上。画面是 400×430 */
-export const tiers: readonly Tier[] = [
-  { x: 48, y: 268, width: 304, height: 112 },
-  { x: 98, y: 172, width: 204, height: 98 },
-  { x: 144, y: 92, width: 112, height: 82 },
-]
+/** 一层、两层、三层的蛋糕，从下到上。画面是 400×430 */
+export const cakes: Record<1 | 2 | 3, readonly Tier[]> = {
+  1: [{ x: 62, y: 216, width: 276, height: 164 }],
+  2: [
+    { x: 48, y: 250, width: 304, height: 130 },
+    { x: 108, y: 136, width: 184, height: 116 },
+  ],
+  3: [
+    { x: 48, y: 268, width: 304, height: 112 },
+    { x: 98, y: 172, width: 204, height: 98 },
+    { x: 144, y: 92, width: 112, height: 82 },
+  ],
+}
 
 /** 手指点在哪一层；点在外面就算最近的那一层 */
-export function tierAt(y: number) {
+export function tierAt(tiers: readonly Tier[], y: number) {
   const at = tiers.findIndex((tier) => y >= tier.y)
   return at < 0 ? tiers.length - 1 : at
 }
@@ -21,8 +28,8 @@ export function tierAt(y: number) {
 const clamp = (value: number, least: number, most: number) => Math.min(most, Math.max(least, value))
 
 /** 装饰总是落在蛋糕上，不会飘在空中 */
-export function settle(x: number, y: number, margin = 16) {
-  const { x: left, y: top, width, height } = tiers[tierAt(y)]
+export function settle(tiers: readonly Tier[], x: number, y: number, margin = 16) {
+  const { x: left, y: top, width, height } = tiers[tierAt(tiers, y)]
   return {
     x: clamp(x, left + margin, left + width - margin),
     y: clamp(y, top + margin / 2, top + height - margin),
@@ -30,7 +37,7 @@ export function settle(x: number, y: number, margin = 16) {
 }
 
 /** 蜡烛插在那个位置最上面的平台上 */
-export function plant(x: number) {
+export function plant(tiers: readonly Tier[], x: number) {
   const inside = clamp(x, tiers[0].x + 14, tiers[0].x + tiers[0].width - 14)
   const top = [...tiers].reverse().find((tier) => inside >= tier.x + 8 && inside <= tier.x + tier.width - 8)
   return { x: inside, y: (top ?? tiers[0]).y }

@@ -1,22 +1,22 @@
 <script lang="ts">
+  import { untrack } from 'svelte'
   import { animals, type AnimalId } from '../../art/animals'
   import { hideouts } from '../../art/hideouts'
-  import { playSound, sayHello, speak, stopSpeaking } from '../../lib/audio'
+  import { playSound, sayHello, speak } from '../../lib/audio'
   import { bloop, calls, fanfare, pop, swoosh } from '../../lib/synth'
   import { createReminder, createTimers, whileAwake } from '../../lib/timers.svelte'
   import Party from '../../shell/Party.svelte'
   import type { GameProps } from '../types'
   import { makeRound } from './places'
 
-  let { paused, onexit }: GameProps = $props()
+  let { paused, level, ...ending }: GameProps = $props()
 
-  let level = $state(0)
-  let round = $state.raw(makeRound(0))
+  const round = untrack(() => makeRound(level))
   let index = $state(0)
   let found = $state<AnimalId[]>([])
   /** 正从后面探头的是第几个地方 */
   let peeking = $state(-1)
-  /** 开头两题先露个脸再躲起来 */
+  /** 开头几题先露个脸再躲起来，越往后越少 */
   let showing = $state(false)
   /** 每个地方被翻了几次，用来重放晃动 */
   let pokes = $state<number[]>([])
@@ -50,7 +50,7 @@
   function begin(delay: number) {
     speak(question(), delay)
     reminder.restart()
-    if (index < 2 && found.length === 0) {
+    if (index < (level < 3 ? 2 : level < 5 ? 1 : 0) && found.length === 0) {
       showing = true
       later(delay + 1.2, () => {
         showing = false
@@ -118,24 +118,17 @@
     playSound(pop(at))
     if (!paused) begin(0.4)
   }
-
-  function again() {
-    stopSpeaking()
-    round = makeRound(++level)
-    party = false
-    start(0)
-  }
 </script>
 
 <div class="game">
   <div class="wanted" aria-hidden="true">
-    {#each hiding as id (`${level}-${index}-${id}`)}
+    {#each hiding as id (`${index}-${id}`)}
       <img class={{ found: found.includes(id) }} src={animals[id].image} alt="" />
     {/each}
   </div>
 
-  <div class={['places', { many: places.length > 4 }]}>
-    {#each places as place, i (`${level}-${index}-${place.hideout}`)}
+  <div class={['places', { many: places.length > 4, crowd: places.length > 6 }]}>
+    {#each places as place, i (`${index}-${place.hideout}`)}
       <button
         class="place"
         style="--i:{i}"
@@ -180,8 +173,8 @@
   <Party
     friends={guests.map((id) => animals[id])}
     onpoke={(i) => sayHello(guests[i], animals[guests[i]].name)}
-    {onexit}
-    onagain={again}
+    {level}
+    {...ending}
   />
 {/if}
 
@@ -203,6 +196,14 @@
     padding: 6px 18px;
     border-radius: 32px;
     background: #ffffffb3;
+  }
+
+  /* 竖屏图多的时候往右让开回家按钮 */
+  @media (orientation: portrait) {
+    .wanted:has(:nth-child(3)) {
+      gap: 8px;
+      margin-left: 72px;
+    }
   }
 
   .wanted img {
@@ -230,6 +231,11 @@
 
   .places.many {
     --size: min(41vw, 24vh, 270px);
+  }
+
+  .places.crowd {
+    --size: min(29vw, 21vh, 240px);
+    width: calc(var(--size) * 3 + 5vw);
   }
 
   .place {
@@ -287,10 +293,16 @@
       padding-top: 6vh;
     }
 
+    .places.crowd,
     .places.many {
       --size: min(24vw, 35vh, 300px);
       width: calc(var(--size) * 3 + 14vw);
       padding-top: 2vh;
+    }
+
+    .places.crowd {
+      --size: min(16vw, 35vh, 260px);
+      width: calc(var(--size) * 5 + 8vw);
     }
   }
 

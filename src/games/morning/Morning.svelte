@@ -1,20 +1,21 @@
 <script lang="ts">
+  import { untrack } from 'svelte'
   import BigPig from '../../art/BigPig.svelte'
   import brush from '../../art/things/brush.svg'
   import sponge from '../../art/things/sponge.svg'
-  import { playSound, speak, stopSpeaking } from '../../lib/audio'
+  import { playSound, speak } from '../../lib/audio'
   import { fanfare, pop } from '../../lib/synth'
   import Party from '../../shell/Party.svelte'
   import type { GameProps } from '../types'
   import Dress from './Dress.svelte'
   import Scrub from './Scrub.svelte'
-  import { clothesIds, wardrobe } from './wardrobe'
+  import { makeOutfit, plans, wardrobe } from './wardrobe'
 
-  let { paused, onexit }: GameProps = $props()
+  let { paused, level, ...ending }: GameProps = $props()
 
   type Scene = 'brush' | 'wash' | 'dress' | 'party'
   let scene = $state<Scene>('brush')
-  let times = $state(0)
+  const outfit = untrack(() => makeOutfit(level))
 
   const stains = [
     { x: 128, y: 226, r: 15 },
@@ -24,6 +25,9 @@
     { x: 126, y: 312, r: 13 },
     { x: 200, y: 322, r: 15 },
     { x: 272, y: 310, r: 14 },
+    { x: 152, y: 334, r: 12 },
+    { x: 246, y: 330, r: 12 },
+    { x: 298, y: 232, r: 12 },
   ]
   const mud = [
     { x: 96, y: 66, r: 15 },
@@ -32,12 +36,15 @@
     { x: 150, y: 250, r: 21 },
     { x: 196, y: 288, r: 14 },
     { x: 104, y: 300, r: 15 },
+    { x: 222, y: 230, r: 14 },
+    { x: 84, y: 150, r: 14 },
+    { x: 176, y: 58, r: 14 },
   ]
 
   const guests = [
     { name: '牙刷', image: brush },
     { name: '海绵', image: sponge },
-    ...clothesIds.map((id) => wardrobe[id]),
+    ...outfit.wear.map((id) => wardrobe[id]),
   ]
 
   function go(next: Scene) {
@@ -47,12 +54,6 @@
       if (!paused) speak('小猪准备好啦！谢谢你！', 1.2)
     } else playSound(pop(4))
   }
-
-  function again() {
-    stopSpeaking()
-    times++
-    go('brush')
-  }
 </script>
 
 {#if scene === 'brush'}
@@ -60,7 +61,7 @@
     {paused}
     width={400}
     height={400}
-    spots={stains}
+    spots={stains.slice(0, plans[level].stains)}
     color="#b9a23c"
     tool={brush}
     toolSize={150}
@@ -103,7 +104,7 @@
     {paused}
     width={300}
     height={330}
-    spots={mud}
+    spots={mud.slice(0, plans[level].mud)}
     color="#8a5f3c"
     tool={sponge}
     toolSize={84}
@@ -114,7 +115,7 @@
     {#snippet children(done)}<BigPig mood={done ? 'yay' : 'idle'} />{/snippet}
   </Scrub>
 {:else if scene === 'dress'}
-  <Dress {paused} hue={times * 75} ondone={() => go('party')} />
+  <Dress {paused} hue={level * 60} {outfit} ondone={() => go('party')} />
 {:else}
-  <Party friends={guests} onpoke={(i) => speak(guests[i].name)} {onexit} onagain={again} />
+  <Party friends={guests} onpoke={(i) => speak(guests[i].name)} {level} {...ending} />
 {/if}

@@ -1,4 +1,5 @@
 import { animalIds, type AnimalId } from '../../art/animals'
+import type { PerLevel } from '../../lib/levels.svelte'
 import { shuffle } from '../../lib/shuffle'
 import { svgImage } from '../../lib/svg'
 
@@ -24,6 +25,14 @@ export const places = {
     name: '公园',
     image: svgImage('<g><rect x="34" y="120" width="16" height="64" fill="#a8693d"/><circle cx="42" cy="88" r="40" fill="#5cb856"/><circle cx="26" cy="74" r="10" fill="#7ddc7a"/></g><path d="M104 182V70M132 182V70M104 100H132M104 126H132M104 152H132" stroke="#e2683f" stroke-width="10" stroke-linecap="round"/><path d="M118 66Q154 80 164 128T194 176" fill="none" stroke="#ffd033" stroke-width="22" stroke-linecap="round"/><rect x="94" y="54" width="48" height="16" rx="8" fill="#4a9bee"/>'),
   },
+  library: {
+    name: '图书馆',
+    image: svgImage(`<rect x="22" y="84" width="156" height="102" fill="#e7dcf7"/>${roof('#8d55cf')}<g fill="#fff"><rect x="36" y="100" width="14" height="86"/><rect x="150" y="100" width="14" height="86"/></g>${door}<g stroke="#fff" stroke-width="4" stroke-linejoin="round"><path d="M100 60Q84 48 66 54V84Q84 78 100 88Z" fill="#ffd033"/><path d="M100 60Q116 48 134 54V84Q116 78 100 88Z" fill="#4a9bee"/></g>`),
+  },
+  hospital: {
+    name: '医院',
+    image: svgImage(`<rect x="24" y="44" width="152" height="142" rx="8" fill="#fff"/><path d="M24 52q0-8 8-8H168q8 0 8 8V64H24Z" fill="#7ab5f0"/><path d="M92 66h16v14h14v16h-14v14H92V96H78V80H92Z" fill="#ec4141"/>${windows}${door}`),
+  },
 } as const
 
 export type PlaceId = keyof typeof places
@@ -32,19 +41,31 @@ export const placeIds = Object.keys(places) as PlaceId[]
 export interface Trip {
   animal: AnimalId
   place: PlaceId
-  /** light：看红绿灯；look：没有灯，先看左边再看右边 */
-  kind: 'light' | 'look'
+  /**
+   * light：看红绿灯；button：先按按钮，再等绿灯；
+   * look：没有灯，先看左边再看右边；again：看完右边还要再看一次左边
+   */
+  kind: 'light' | 'button' | 'look' | 'again'
 }
 
-const plans: Trip['kind'][][] = [
+export type Side = 'left' | 'right'
+/** 没有灯的路口，依次看哪边 */
+export const looks = (kind: Trip['kind']): readonly Side[] =>
+  kind === 'again' ? ['left', 'right', 'left'] : kind === 'look' ? ['left', 'right'] : []
+
+const plans: PerLevel<Trip['kind'][]> = [
   ['light', 'light', 'look'],
   ['light', 'look', 'light', 'look'],
+  ['light', 'button', 'look', 'button'],
+  ['light', 'again', 'button', 'again'],
+  ['button', 'look', 'light', 'again', 'button'],
+  ['light', 'again', 'button', 'again', 'button', 'again'],
 ]
 
 export function makeRound(level: number, random: () => number = Math.random): Trip[] {
   const travellers = shuffle(animalIds, random)
   const targets = shuffle(placeIds, random)
-  return plans[Math.min(level, plans.length - 1)].map((kind, i) => ({
+  return plans[level].map((kind, i) => ({
     kind,
     animal: travellers[i],
     place: targets[i],

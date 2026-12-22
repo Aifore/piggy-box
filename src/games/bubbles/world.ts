@@ -1,4 +1,6 @@
 import { animalIds, type AnimalId } from '../../art/animals'
+import type { PerLevel } from '../../lib/levels.svelte'
+import { shuffle } from '../../lib/shuffle'
 
 export interface Bubble {
   x: number
@@ -35,9 +37,29 @@ export interface Drop {
 
 export interface Pop {
   bubble: Bubble
-  /** 这一局第一次找到这只动物 */
+  /** 这只动物正好还缺，算一次 */
   isNew: boolean
 }
+
+export interface Plan {
+  /** 要找几种动物，每种找几次 */
+  kinds: number
+  each: number
+  /** 泡泡的快慢和大小，1 是平常的样子 */
+  pace: number
+  size: number
+  /** 有多少是空泡泡，0 到 1 */
+  empty: number
+}
+
+export const plans: PerLevel<Plan> = [
+  { kinds: 4, each: 1, pace: 0.8, size: 1.12, empty: 0.2 },
+  { kinds: 8, each: 1, pace: 1, size: 1, empty: 0.3 },
+  { kinds: 8, each: 1, pace: 1.2, size: 0.9, empty: 0.4 },
+  { kinds: 4, each: 3, pace: 1.2, size: 0.95, empty: 0.25 },
+  { kinds: 6, each: 2, pace: 1.35, size: 0.88, empty: 0.35 },
+  { kinds: 8, each: 2, pace: 1.5, size: 0.82, empty: 0.4 },
+]
 
 export const COLORS = 5
 export const DROP_LIFE = 0.55
@@ -50,20 +72,29 @@ export class World {
   bubbles: Bubble[] = []
   critters: Critter[] = []
   drops: Drop[] = []
-  found = new Set<AnimalId>()
+  /** 这一局要找的动物 */
+  readonly wanted: readonly AnimalId[]
+  /** 每只找到了几次 */
+  found = new Map<AnimalId, number>()
   #wait = 0
 
   constructor(
     public width: number,
     public height: number,
+    private plan: Plan,
     private random: () => number = Math.random,
   ) {
+    this.wanted = shuffle(animalIds, random).slice(0, plan.kinds)
     this.fill()
   }
 
   /** 找齐了所有动物 */
   get complete() {
-    return this.found.size === animalIds.length
+    return this.wanted.every((id) => !this.#lacks(id))
+  }
+
+  #lacks(id: AnimalId) {
+    return this.wanted.includes(id) && (this.found.get(id) ?? 0) < this.plan.each
   }
 
   /** 屏幕上同时有几个泡泡 */
@@ -73,7 +104,8 @@ export class World {
   }
 
   get #baseRadius() {
-    return clamp(Math.min(this.width, this.height) * 0.135, 50, 96)
+    // 屏幕再小，泡泡也不会小到点不中
+    return Math.max(50, Math.min(Math.min(this.width, this.height) * 0.135, 96) * this.plan.size)
   }
 
   /** 开局先放一些泡泡在屏幕上，不用等 */
@@ -83,13 +115,6 @@ export class World {
       const slot = this.bubbles.length / (this.target - 1)
       this.#spawn(this.height * (0.3 + 0.8 * slot))
     }
-  }
-
-  restart() {
-    this.found = new Set()
-    this.critters = []
-    this.drops = []
-    this.fill()
   }
 
   resize(width: number, height: number) {
@@ -173,9 +198,9 @@ export class World {
         age: 0,
       })
     }
-    const isNew = animal !== null && !this.found.has(animal)
+    const isNew = animal !== null && this.#lacks(animal)
     if (animal) {
-      this.found.add(animal)
+      if (isNew) this.found.set(animal, (this.found.get(animal) ?? 0) + 1)
       this.critters.push({
         animal,
         x,
@@ -196,7 +221,7 @@ export class World {
       x: this.#freeX(r, y ?? this.height + r),
       y: y ?? this.height + r,
       r,
-      speed: this.height / (9 + this.random() * 4),
+      speed: (this.height / (9 + this.random() * 4)) * this.plan.pace,
       phase: this.random() * Math.PI * 2,
       color: Math.floor(this.random() * COLORS),
       animal: this.#nextAnimal(),
@@ -218,11 +243,11 @@ export class World {
     return best
   }
 
-  /** 约三成是空泡泡；还没找到的动物会优先出现，不会卡在最后一只 */
+  /** 有一些是空泡泡；还没找齐的动物会优先出现，不会卡在最后一只 */
   #nextAnimal(): AnimalId | null {
-    if (this.random() < 0.3) return null
+    if (this.random() < this.plan.empty) return null
     const showing = new Set(this.bubbles.map((b) => b.animal))
-    const missing = animalIds.filter((id) => !this.found.has(id) && !showing.has(id))
+    const missing = this.wanted.filter((id) => this.#lacks(id) && !showing.has(id))
     return this.#pick(missing.length > 0 && this.random() < 0.4 ? missing : animalIds)
   }
 

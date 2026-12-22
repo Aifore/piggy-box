@@ -2,26 +2,19 @@
   import { untrack } from 'svelte'
   import { animals } from '../../art/animals'
   import { foodIds, foods } from '../../art/foods'
-  import { playSound, speak, stopSpeaking } from '../../lib/audio'
+  import { playSound, speak } from '../../lib/audio'
   import { shuffle } from '../../lib/shuffle'
   import { calls, fanfare, munch, pop, twinkle } from '../../lib/synth'
   import { createReminder, createTimers, whileAwake } from '../../lib/timers.svelte'
   import Party from '../../shell/Party.svelte'
   import type { GameProps } from '../types'
-  import { makeMaze, route } from './maze'
+  import { makeMaze, route, sizes } from './maze'
 
-  let { paused, onexit }: GameProps = $props()
+  let { paused, level, ...ending }: GameProps = $props()
 
-  /** 每一局三个迷宫，每边几格 */
-  const sizes = [
-    [3, 4, 4],
-    [4, 5, 5],
-    [5, 5, 6],
-  ]
   const STEP = 0.14
 
-  let level = $state(0)
-  let round = $state.raw(makeRound(0))
+  const round = untrack(() => makeRound(level))
   let index = $state(0)
   // 所有迷宫都从左下角出发，开局的位置和 round[0] 一致
   let here = $state(untrack(() => round[0].maze.start))
@@ -40,7 +33,7 @@
 
   function makeRound(level: number) {
     const treats = shuffle(foodIds)
-    return sizes[Math.min(level, sizes.length - 1)].map((size, i) => ({
+    return sizes[level].map((size, i) => ({
       maze: makeMaze(size),
       food: treats[i],
     }))
@@ -153,13 +146,6 @@
     if (!paused) ask(0.4)
   }
 
-  function again() {
-    stopSpeaking()
-    round = makeRound(++level)
-    party = false
-    start(0)
-  }
-
   function onkeydown(event: KeyboardEvent) {
     if (paused || party || eaten || walking) return
     const move = {
@@ -180,7 +166,7 @@
 <svelte:window {onkeydown} />
 
 <div class="game">
-  {#key `${level}-${index}`}
+  {#key index}
     <svg
       class="board"
       bind:this={board}
@@ -239,8 +225,8 @@
   <Party
     friends={round.map((r) => foods[r.food])}
     onpoke={(i) => speak(foods[round[i].food].name)}
-    {onexit}
-    onagain={again}
+    {level}
+    {...ending}
   />
 {/if}
 
