@@ -227,6 +227,49 @@ export const swoosh: Sound = (ctx, out, t) =>
     volume: [[0, 0], [0.12, 0.5], [0.35, 0]],
   })
 
+/** 火车汽笛：呜——呜—— */
+export const whistle: Sound = (ctx, out, t) =>
+  [[0, 0.32], [0.42, 0.8]].forEach(([at, length]) =>
+    [622, 740, 932].forEach((f) =>
+      voice(ctx, out, t + at, {
+        wave: 'triangle',
+        pitch: [[0, f * 0.96], [0.06, f], [length, f * 0.98]],
+        volume: [[0, 0], [0.05, 0.17], [length - 0.12, 0.15], [length, 0]],
+      }),
+    ),
+  )
+
+/** 车轮声：库嚓库嚓 */
+export const chug: Sound = repeat(8, 0.2, (ctx, out, t) =>
+  voice(ctx, out, t, {
+    wave: 'noise',
+    filter: { type: 'bandpass', freq: [[0, 900], [0.12, 500]], q: 1 },
+    volume: [[0, 0], [0.02, 0.5], [0.13, 0]],
+  }),
+)
+
+/** 一小阵水声 */
+export const sprinkle: Sound = (ctx, out, t) =>
+  voice(ctx, out, t, {
+    wave: 'noise',
+    filter: { type: 'bandpass', freq: [[0, 3200], [0.1, 4600], [0.24, 3400]], q: 0.9 },
+    volume: [[0, 0], [0.06, 0.24], [0.16, 0.2], [0.26, 0]],
+  })
+
+/** 烤箱好了：叮！ */
+export const ding: Sound = (ctx, out, t) =>
+  [1568, 3136].forEach((f, i) =>
+    voice(ctx, out, t, { wave: 'sine', pitch: [[0, f]], volume: [[0, 0], [0.004, i ? 0.14 : 0.45], [1.2, 0]] }),
+  )
+
+/** 吹蜡烛 */
+export const puff: Sound = (ctx, out, t) =>
+  voice(ctx, out, t, {
+    wave: 'noise',
+    filter: { type: 'lowpass', freq: [[0, 1800], [0.25, 500]], q: 1 },
+    volume: [[0, 0], [0.04, 0.5], [0.28, 0]],
+  })
+
 /** 乐器。f 是音高，打击乐不用 */
 type Instrument = (f: number) => Sound
 export const instruments = {

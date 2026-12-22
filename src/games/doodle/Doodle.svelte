@@ -66,10 +66,10 @@
     void restore()
     speak('来画画吧！', 1.3)
 
-    const hide = () => document.hidden && save()
+    const hide = () => document.hidden && save(true)
     document.addEventListener('visibilitychange', hide)
     return () => {
-      save()
+      save(true)
       observer.disconnect()
       document.removeEventListener('visibilitychange', hide)
       clearTimeout(saveTimer)
@@ -130,16 +130,25 @@
   function saveSoon() {
     changed = true
     clearTimeout(saveTimer)
-    saveTimer = setTimeout(save, 500)
+    saveTimer = setTimeout(() => save(), 500)
   }
 
-  function save() {
+  /** 马上压缩好。会卡一小下，但 toBlob 要等浏览器空闲，可能还没轮到应用就被关掉了 */
+  function encodeNow(source: HTMLCanvasElement) {
+    const data = atob(source.toDataURL().split(',')[1])
+    return new Blob([Uint8Array.from(data, (c) => c.charCodeAt(0))], { type: 'image/png' })
+  }
+
+  /** leaving：正要退出或切到后台，不能等 */
+  function save(leaving = false) {
     clearTimeout(saveTimer)
     if (!changed || !restored) return
     changed = false
     const size = side
     // 用 pen.canvas：退出之后 canvas 这个绑定就没有了
-    const blob = new Promise<Blob | null>((resolve) => pen.canvas.toBlob(resolve))
+    const blob = leaving
+      ? encodeNow(pen.canvas)
+      : new Promise<Blob | null>((resolve) => pen.canvas.toBlob(resolve))
     // 一个接一个写，后画的不会被先画的盖掉
     saving = saving.then(async () => {
       const image = await blob

@@ -1,0 +1,160 @@
+import { svgImage } from '../../lib/svg'
+import { shuffle } from '../../lib/shuffle'
+
+export type Point = readonly [x: number, y: number]
+
+export interface Figure {
+  name: string
+  /** 按顺序连起来的星星，最后一颗会自动连回第一颗。画面是 400×400 */
+  points: readonly Point[]
+  fill: string
+  /** 画在轮廓下面和上面的细节 */
+  back?: string
+  front?: string
+}
+
+const face = (x: number, y: number, gap: number) =>
+  `<g fill="#3b2b33"><circle cx="${x - gap}" cy="${y}" r="11"/><circle cx="${x + gap}" cy="${y}" r="11"/></g><path d="M${x - 14} ${y + 22}q14 15 28 0" fill="none" stroke="#3b2b33" stroke-width="7" stroke-linecap="round"/>`
+
+export const figures = {
+  icecream: {
+    name: '冰淇淋',
+    points: [[95, 185], [305, 185], [200, 365]],
+    fill: '#e9b271',
+    back: '<circle cx="200" cy="130" r="98" fill="#ff9fbd"/><circle cx="160" cy="92" r="12" fill="#fff" opacity=".7"/><circle cx="200" cy="30" r="20" fill="#ec4141"/>',
+    front: `<path d="M150 190 232 306M202 190 256 262M250 190 168 306M198 190 144 262" stroke="#c98b56" stroke-width="7"/>${face(200, 130, 32)}`,
+  },
+  tent: {
+    name: '小帐篷',
+    points: [[200, 60], [350, 330], [50, 330]],
+    fill: '#ff8a5c',
+    front:
+      '<path d="M200 150 260 330H140Z" fill="#5a3a48"/><path d="M200 150 236 330H260Z" fill="#ffd84a"/><path d="M200 60V26l34 14-34 13" fill="#5cb856" stroke="#5cb856" stroke-width="5"/>',
+  },
+  kite: {
+    name: '风筝',
+    points: [[200, 40], [325, 165], [200, 330], [75, 165]],
+    fill: '#ff8fb1',
+    back: '<path d="M200 330q40 20 0 44t30 26" fill="none" stroke="#ffd84a" stroke-width="7"/>',
+    front: `<path d="M200 40V330M75 165H325" stroke="#fff" stroke-width="7"/><path d="M200 40 325 165H200Z" fill="#ffd84a"/>${face(200, 200, 30)}`,
+  },
+  boat: {
+    name: '小船',
+    points: [[50, 250], [350, 250], [285, 350], [115, 350]],
+    fill: '#e2683f',
+    back: '<path d="M200 250V40" stroke="#a8693d" stroke-width="13"/><path d="M212 50Q320 130 318 226H212Z" fill="#fff"/><path d="M188 80Q110 150 104 226H188Z" fill="#ffd84a"/>',
+    front: '<g fill="#fff3e0"><circle cx="140" cy="298" r="15"/><circle cx="200" cy="298" r="15"/><circle cx="260" cy="298" r="15"/></g>',
+  },
+  house: {
+    name: '小房子',
+    points: [[200, 50], [345, 170], [345, 350], [55, 350], [55, 170]],
+    fill: '#ffd98a',
+    front:
+      '<path d="M200 50 345 170H55Z" fill="#e2683f"/><rect x="170" y="240" width="60" height="110" rx="10" fill="#a8693d"/><g fill="#8ecbff" stroke="#fff" stroke-width="8"><rect x="84" y="206" width="58" height="58" rx="8"/><rect x="258" y="206" width="58" height="58" rx="8"/></g><circle cx="216" cy="298" r="6" fill="#ffd84a"/>',
+  },
+  diamond: {
+    name: '大宝石',
+    points: [[115, 85], [285, 85], [360, 180], [200, 350], [40, 180]],
+    fill: '#7fd8f2',
+    front: '<path d="M40 180H360M115 85 145 180 200 350 255 180 285 85M145 180 200 85 255 180" fill="none" stroke="#fff" stroke-width="8" stroke-linejoin="round"/>',
+  },
+  fish: {
+    name: '小鱼',
+    points: [[40, 200], [150, 95], [265, 155], [360, 95], [360, 305], [265, 245], [150, 305]],
+    fill: '#ff9d4d',
+    front:
+      '<circle cx="110" cy="180" r="15" fill="#fff"/><circle cx="107" cy="180" r="8" fill="#3b2b33"/><path d="M170 130Q200 200 170 270M218 152Q240 200 218 248" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round"/><path d="M62 216q18 12 34 2" fill="none" stroke="#3b2b33" stroke-width="6" stroke-linecap="round"/>',
+  },
+  rocket: {
+    name: '火箭',
+    points: [[200, 35], [275, 140], [275, 255], [345, 335], [55, 335], [125, 255], [125, 140]],
+    fill: '#f4f1fb',
+    back: '<path d="M150 330Q200 440 250 330Z" fill="#ffb01f"/>',
+    front:
+      '<path d="M200 35 275 140H125Z" fill="#ec4141"/><path d="M275 255 345 335H275ZM125 255 55 335H125Z" fill="#ec4141"/><circle cx="200" cy="200" r="38" fill="#8ecbff" stroke="#5b9be0" stroke-width="11"/>',
+  },
+  crown: {
+    name: '皇冠',
+    points: [[45, 125], [130, 205], [200, 75], [270, 205], [355, 125], [320, 330], [80, 330]],
+    fill: '#ffd033',
+    front:
+      '<path d="M88 288H312" stroke="#f0a81f" stroke-width="15"/><circle cx="200" cy="238" r="22" fill="#ec4141"/><g fill="#5b9be0"><circle cx="128" cy="250" r="14"/><circle cx="272" cy="250" r="14"/></g>',
+  },
+  car: {
+    name: '小汽车',
+    points: [[40, 285], [40, 195], [120, 180], [165, 90], [285, 90], [360, 190], [360, 285]],
+    fill: '#ec4141',
+    front:
+      '<path d="M146 180 180 112H222V180ZM240 180V112H274L324 180Z" fill="#dff3ff"/><g fill="#4a3440"><circle cx="115" cy="290" r="42"/><circle cx="285" cy="290" r="42"/></g><g fill="#ffe9c2"><circle cx="115" cy="290" r="18"/><circle cx="285" cy="290" r="18"/></g><circle cx="56" cy="222" r="11" fill="#fff6b8"/>',
+  },
+  mushroom: {
+    name: '蘑菇',
+    points: [[45, 215], [110, 90], [290, 90], [355, 215], [255, 215], [265, 345], [135, 345], [145, 215]],
+    fill: '#ec4141',
+    front: `<path d="M145 215H255L265 345H135Z" fill="#fff0dc"/><g fill="#fff"><circle cx="130" cy="150" r="21"/><circle cx="205" cy="128" r="17"/><circle cx="275" cy="165" r="22"/></g>${face(200, 262, 24)}`,
+  },
+  cat: {
+    name: '小猫',
+    points: [[70, 55], [150, 110], [250, 110], [330, 55], [355, 215], [275, 330], [125, 330], [45, 215]],
+    fill: '#ffb04d',
+    front: `${face(200, 206, 56)}<path d="M186 196h28l-14 17Z" fill="#f4788a"/><path d="M60 236l54 6M66 270l50-10M340 236l-54 6M334 270l-50-10" stroke="#fff" stroke-width="7" stroke-linecap="round"/>`,
+  },
+  heart: {
+    name: '爱心',
+    points: [[200, 355], [80, 250], [40, 135], [125, 60], [200, 135], [275, 60], [360, 135], [320, 250]],
+    fill: '#ff5c7f',
+    front: face(200, 200, 40),
+  },
+  castle: {
+    name: '城堡',
+    points: [[50, 350], [50, 105], [130, 105], [130, 190], [200, 60], [270, 190], [270, 105], [350, 105], [350, 350]],
+    fill: '#b79bff',
+    front:
+      '<path d="M165 350V285a35 35 0 0 1 70 0V350Z" fill="#6b4a9e"/><g fill="#ffe27a"><rect x="76" y="160" width="28" height="42" rx="14"/><rect x="296" y="160" width="28" height="42" rx="14"/><circle cx="200" cy="180" r="19"/></g>',
+  },
+  star: {
+    name: '大星星',
+    points: Array.from({ length: 10 }, (_, i): Point => {
+      const angle = (i * Math.PI) / 5
+      const radius = i % 2 ? 84 : 172
+      return [Math.round(200 + Math.sin(angle) * radius), Math.round(212 - Math.cos(angle) * radius)]
+    }),
+    fill: '#ffd033',
+    front: face(200, 200, 32),
+  },
+} as const satisfies Record<string, Figure>
+
+export type FigureId = keyof typeof figures
+export const figureIds = Object.keys(figures) as FigureId[]
+
+export function figureImage(id: FigureId) {
+  const { points, fill, back = '', front = '' }: Figure = figures[id]
+  return svgImage(
+    `${back}<path d="M${points.map((p) => p.join(' ')).join('L')}Z" fill="${fill}" stroke="${fill}" stroke-width="14" stroke-linejoin="round"/>${front}`,
+    '0 0 400 400',
+  )
+}
+
+/** 每一局三幅，[最少, 最多] 几颗星星 */
+const sizes = [
+  [[3, 3], [4, 4], [5, 5]],
+  [[5, 5], [7, 7], [7, 7]],
+  [[7, 7], [8, 8], [9, 10]],
+]
+
+export function makeRound(
+  level: number,
+  random: () => number = Math.random,
+  avoid: readonly FigureId[] = [],
+): FigureId[] {
+  const pool = shuffle(figureIds, random).sort((a, b) => Number(avoid.includes(a)) - Number(avoid.includes(b)))
+  const chosen: FigureId[] = []
+  for (const [least, most] of sizes[Math.min(level, sizes.length - 1)])
+    chosen.push(
+      pool.find((id) => {
+        const count = figures[id].points.length
+        return count >= least && count <= most && !chosen.includes(id)
+      })!,
+    )
+  return chosen
+}

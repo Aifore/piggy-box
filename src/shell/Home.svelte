@@ -51,8 +51,8 @@
 <style>
   main {
     --gap: clamp(6px, 1.8vmin, 24px);
-    /* 竖屏一行三个，最后一行和小猪并排 */
-    --tile: min((100vw - 32px - 2 * var(--gap)) / 3, (100vh - 150px) / 5.1, 230px);
+    /* 竖屏一行四个，小猪站在最后一格 */
+    --tile: min((100vw - 32px - 3 * var(--gap)) / 4, (100vh - 150px) / 5.1, 230px);
     position: absolute;
     inset: 0;
     display: grid;
@@ -74,7 +74,7 @@
     max-height: 100%;
     align-self: center;
     display: grid;
-    grid-template-columns: repeat(3, var(--tile));
+    grid-template-columns: repeat(4, var(--tile));
     justify-content: center;
     gap: calc(var(--gap) + 4px) var(--gap);
     padding: 4px 4px 14px;
@@ -105,10 +105,8 @@
   }
 
   .piggy {
-    grid-column: 2 / 4;
     align-self: end;
-    justify-self: center;
-    width: calc(var(--tile) * 1.2);
+    width: 100%;
   }
 
   .parent {
@@ -117,10 +115,10 @@
     bottom: calc(var(--safe-bottom) + 14px);
   }
 
-  /* 横屏：小猪在左，游戏在右边排两行 */
+  /* 横屏：小猪在左，游戏在右边排三行 */
   @media (orientation: landscape) {
     main {
-      --tile: min((78vw - 40px - 4 * var(--gap)) / 5, (100vh - 90px) / 2.6, 230px);
+      --tile: min((78vw - 40px - 4 * var(--gap)) / 5, (100vh - 56px) / 3.5, 230px);
       grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) auto;
     }
 
@@ -136,7 +134,13 @@
 
     .piggy {
       grid-area: 2 / 1;
-      width: min(100%, 60vh, 340px);
+      width: min(100%, 46vh, 340px);
+      margin-bottom: 58px;
+    }
+
+    .parent {
+      right: auto;
+      left: calc(var(--safe-left) + 14px);
     }
   }
 </style>
