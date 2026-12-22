@@ -1,4 +1,5 @@
 import { colorIds, colors, foodIds, foods, type ColorId, type FoodId } from '../../art/foods'
+import { shuffle } from '../../lib/shuffle'
 
 /** 小猪想吃什么：某种颜色的，或者几个某种食物 */
 export type Wish = { count: number } & (
@@ -48,15 +49,6 @@ function course(wish: Wish, size: number, random: () => number): Course {
     random,
   ).slice(0, Math.min(size, MAX_TABLE) - wanted.length)
   return { wish, table: shuffle([...wanted, ...others], random) }
-}
-
-function shuffle<T>(list: readonly T[], random: () => number): T[] {
-  const result = [...list]
-  for (let i = result.length - 1; i > 0; i--) {
-    const j = Math.floor(random() * (i + 1))
-    ;[result[i], result[j]] = [result[j], result[i]]
-  }
-  return result
 }
 
 /** 数数时念“二”，说数量时念“两” */

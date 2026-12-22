@@ -2,6 +2,14 @@
 
 给 3 岁多小朋友玩的小游戏合集。它是一个可以装到桌面的网页应用，iPhone、iPad、安卓平板和 Mac 用的是同一份代码，装好后断网也能玩。
 
+| 游戏 | 类别 | 玩法 |
+|---|---|---|
+| 戳泡泡 | 手眼协调 | 点破泡泡，找齐 8 只小动物 |
+| 喂小猪 | 颜色、数数 | 按颜色、按数量把食物拖进小猪嘴里 |
+| 影子配对 | 形状、观察 | 把形状、动物、食物拖到自己的影子上 |
+| 动物音乐会 | 音乐 | 每只动物一种乐器，可以自由弹，也可以跟着亮光弹儿歌 |
+| 小猪涂鸦 | 创造 | 蜡笔、彩虹笔、动物印章，画会自动保存 |
+
 ## 安装到设备
 
 先把仓库设置里的 **Settings → Pages → Source** 选为 **GitHub Actions**（只需一次）。之后每次推送到 `main` 都会自动发布到 `https://<用户名>.github.io/piggy-box/`。
@@ -37,12 +45,18 @@ npm run build
 
 可以参考 `src/games/bubbles/`。规则写在 `world.ts`（有测试），画面写在 `painter.ts`，组件负责把两者连起来。
 
+需要拖拽的游戏可以参考 `src/games/shadow/`。
+
 现成可用的公共部分：
 
 | 位置 | 用途 |
 |---|---|
 | `src/art/animals.ts` | 8 只动物的名字和图片 |
 | `src/art/foods.ts` | 10 样食物的名字、量词、颜色和图片 |
+| `src/art/shapes.ts`、`instruments.ts` | 6 种形状、8 种乐器 |
+| `src/lib/drags.ts` | 多指拖拽，区分“点一下”和“拖” |
+| `src/lib/timers.ts` | 离开游戏时自动取消的定时器 |
+| `src/lib/keep.ts` | 把画等较大的内容存在本机 |
 | `src/lib/audio.ts` | `playSound` 播放音效，`speak` 说中文 |
 | `src/lib/synth.ts` | 合成的音效和动物叫声 |
 | `src/shell/Party.svelte` | 一局结束的庆祝画面 |

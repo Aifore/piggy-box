@@ -27,7 +27,11 @@ export function initAudio() {
     addEventListener(type, wake, { capture: true, passive: true })
 
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) stopSpeaking()
+    if (document.hidden) {
+      stopSpeaking()
+      // playback 模式下切到后台还会继续响，要主动停
+      void ctx?.suspend().catch(() => {})
+    } else void ctx?.resume().catch(() => {})
   })
 }
 
@@ -36,6 +40,9 @@ export function playSound(sound: Sound, delay = 0) {
   if (!settings.sound || !ctx || !master || ctx.state !== 'running') return
   sound(ctx, master, ctx.currentTime + delay)
 }
+
+/** 声音时钟（秒），打拍子用。还不能出声时返回 null */
+export const audioClock = () => (ctx?.state === 'running' ? ctx.currentTime : null)
 
 let pending: ReturnType<typeof setTimeout> | undefined
 

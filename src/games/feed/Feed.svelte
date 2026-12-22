@@ -1,8 +1,10 @@
 <script lang="ts">
-  import { onDestroy, untrack } from 'svelte'
+  import { untrack } from 'svelte'
   import { colors, foods, type FoodId } from '../../art/foods'
   import { playSound, speak, stopSpeaking } from '../../lib/audio'
+  import { atRest, centerOf, Drags, flyTo, putBack, type DragItem } from '../../lib/drags'
   import { bloop, burp, calls, fanfare, hum, munch, pop } from '../../lib/synth'
+  import { createTimers } from '../../lib/timers'
   import Party from '../../shell/Party.svelte'
   import type { GameProps } from '../types'
   import HungryPig, { type Mood } from './HungryPig.svelte'
@@ -10,18 +12,11 @@
 
   let { paused, onexit }: GameProps = $props()
 
-  interface Item {
+  interface Item extends DragItem {
     food: FoodId
-    state: 'ready' | 'held' | 'eaten'
-    /** 离开自己位置的距离 */
-    x: number
-    y: number
-    /** 被点或者被退回来的次数，用来重放小跳动画 */
-    hops: number
   }
 
-  /** 移动小于这个距离算“点一下”，不算拖 */
-  const TAP = 12
+  /** 停下来几秒后提醒 */
   const HINT_AFTER = 8
 
   let level = $state(0)
@@ -51,23 +46,11 @@
     holding && (feeling === 'idle' || feeling === 'chew') ? 'open' : feeling,
   )
 
-  /** 每根手指各自拖着哪一个 */
-  const fingers = new Map<number, { item: Item; startX: number; startY: number; moved: boolean }>()
-
   function lay(at: number): Item[] {
-    return round[at].table.map((food) => ({ food, state: 'ready', x: 0, y: 0, hops: 0 }))
+    return round[at].table.map((food) => ({ food, ...atRest() }))
   }
 
-  const timers = new Set<ReturnType<typeof setTimeout>>()
-  function later(seconds: number, action: () => void) {
-    const timer = setTimeout(() => {
-      timers.delete(timer)
-      action()
-    }, seconds * 1000)
-    timers.add(timer)
-    return timer
-  }
-  onDestroy(() => timers.forEach(clearTimeout))
+  const later = createTimers()
 
   let feelingTimer: ReturnType<typeof setTimeout> | undefined
   function feel(next: Mood, seconds: number) {
@@ -100,7 +83,7 @@
     untrack(() => {
       if (asleep) {
         clearTimeout(idleTimer)
-        for (const id of [...fingers.keys()]) letGo(id)
+        drags.cancelAll()
       } else {
         if (!party && !full) ask(started ? 0.5 : 1.3)
         started = true
@@ -108,79 +91,39 @@
     })
   })
 
-  function letGo(pointerId: number) {
-    const finger = fingers.get(pointerId)
-    if (!finger) return
-    fingers.delete(pointerId)
-    if (finger.item.state === 'held') putBack(finger.item)
-  }
-
-  function putBack(item: Item) {
-    item.state = 'ready'
-    item.x = item.y = 0
-  }
-
-  function ondown(event: PointerEvent, item: Item) {
-    if (paused || full || item.state !== 'ready' || event.button !== 0) return
-    ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
-    fingers.set(event.pointerId, { item, startX: event.clientX, startY: event.clientY, moved: false })
-    item.state = 'held'
-    hinting = false
-    playSound(bloop)
-    waitForChild()
-  }
-
-  function onmove(event: PointerEvent, element: HTMLElement) {
-    const finger = fingers.get(event.pointerId)
-    if (!finger) return
-    const { item } = finger
-    item.x = event.clientX - finger.startX
-    item.y = event.clientY - finger.startY
-    if (Math.hypot(item.x, item.y) > TAP) finger.moved = true
-
-    const { x, y, size } = mouthSpot()
-    const dx = event.clientX - x
-    const dy = event.clientY - y
-    const distance = Math.hypot(dx, dy) || 1
-    look = { x: dx / Math.max(distance, 60), y: dy / Math.max(distance, 60) }
-    // 送到嘴边就直接吃掉，不要求孩子准确松手
-    if (finger.moved && distance < size * 0.2) {
-      fingers.delete(event.pointerId)
+  const drags = new Drags<Item>({
+    grab() {
+      hinting = false
+      playSound(bloop)
+      waitForChild()
+    },
+    move(item, at, element) {
+      const { x, y, size } = mouthSpot()
+      const dx = at.x - x
+      const dy = at.y - y
+      const distance = Math.hypot(dx, dy)
+      look = { x: dx / Math.max(distance, 60), y: dy / Math.max(distance, 60) }
+      // 送到嘴边就直接吃掉，不要求孩子准确松手
+      if (distance > size * 0.2) return false
       feed(item, element)
-    }
-  }
-
-  function onup(event: PointerEvent, element: HTMLElement) {
-    const finger = fingers.get(event.pointerId)
-    if (!finger) return
-    look = { x: 0, y: 0 }
-    const { item, moved } = finger
-    if (!moved) {
-      fingers.delete(event.pointerId)
-      putBack(item)
-      item.hops++
-      speak(describe(item.food))
-      return
-    }
-    const { x, y, size } = mouthSpot()
-    if (Math.hypot(event.clientX - x, event.clientY - y) < size * 0.62) {
-      fingers.delete(event.pointerId)
+      return true
+    },
+    drop(item, at, element) {
+      look = { x: 0, y: 0 }
+      const { x, y, size } = mouthSpot()
+      if (Math.hypot(at.x - x, at.y - y) > size * 0.62) return false
       feed(item, element)
-    } else letGo(event.pointerId)
-  }
+      return true
+    },
+    tap: (item) => speak(describe(item.food)),
+  })
 
   function mouthSpot() {
-    const box = mouth!.getBoundingClientRect()
-    const body = pig.getBoundingClientRect()
-    return {
-      x: box.left + box.width / 2,
-      y: box.top + box.height / 2,
-      size: Math.min(body.width, body.height),
-    }
+    return { ...centerOf(mouth!), size: centerOf(pig).size }
   }
 
   function feed(item: Item, element: HTMLElement) {
-    if (full || item.state === 'eaten') return putBack(item)
+    if (full || item.state === 'done') return putBack(item)
     look = { x: 0, y: 0 }
 
     if (!accepts(wish, item.food)) {
@@ -195,11 +138,8 @@
     }
 
     // 从现在的位置飞进嘴里
-    const box = element.getBoundingClientRect()
-    const target = mouthSpot()
-    item.x += target.x - (box.left + box.width / 2)
-    item.y += target.y - (box.top + box.height / 2)
-    item.state = 'eaten'
+    flyTo(item, element, mouthSpot())
+    item.state = 'done'
     fed.push(item.food)
     if (!tasted.includes(item.food)) tasted.push(item.food)
     total++
@@ -214,7 +154,7 @@
 
   function finishCourse() {
     clearTimeout(idleTimer)
-    for (const id of [...fingers.keys()]) letGo(id)
+    drags.cancelAll()
     later(1, () => {
       feel('yay', 1.7)
       playSound(calls.pig)
@@ -304,11 +244,11 @@
         class={['food', item.state, { hint: hinting && item.state === 'ready' && accepts(wish, item.food) }]}
         style="--x:{item.x}px;--y:{item.y}px;--i:{i}"
         aria-label={describe(item.food)}
-        disabled={item.state === 'eaten'}
-        onpointerdown={(event) => ondown(event, item)}
-        onpointermove={(event) => onmove(event, event.currentTarget)}
-        onpointerup={(event) => onup(event, event.currentTarget)}
-        onpointercancel={(event) => letGo(event.pointerId)}
+        disabled={item.state === 'done'}
+        onpointerdown={(event) => !paused && !full && drags.down(event, item)}
+        onpointermove={(event) => drags.move(event)}
+        onpointerup={(event) => drags.up(event)}
+        onpointercancel={(event) => drags.cancel(event.pointerId)}
         onclick={(event) => onclick(event, item)}
       >
         {#key item.hops}
@@ -460,7 +400,7 @@
     transition: none;
   }
 
-  .food.eaten {
+  .food.done {
     z-index: 3;
     opacity: 0;
     pointer-events: none;

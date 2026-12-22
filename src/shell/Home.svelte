@@ -67,20 +67,19 @@
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
-    gap: clamp(16px, 4vmin, 36px);
+    gap: clamp(8px, 3vmin, 32px);
     padding: 8px 8px 16px;
     overflow-y: auto;
   }
 
   .game {
-    width: clamp(140px, 36vmin, 270px);
-    padding: 7% 0 12px;
-    padding-top: clamp(12px, 3vmin, 24px);
-    border-radius: clamp(28px, 6vmin, 48px);
+    width: clamp(100px, 27vmin, 230px);
+    padding: clamp(8px, 2.4vmin, 20px) 0 clamp(6px, 1.6vmin, 14px);
+    border-radius: clamp(24px, 5vmin, 44px);
     background: var(--color);
-    border: 6px solid #fff;
+    border: clamp(4px, 1vmin, 6px) solid #fff;
     box-shadow: 0 8px 0 #4a344026;
-    font-size: clamp(20px, 4.4vmin, 34px);
+    font-size: clamp(16px, 3.6vmin, 30px);
     font-weight: 700;
     transition: transform 0.12s;
   }
@@ -96,7 +95,7 @@
   }
 
   .piggy {
-    width: clamp(170px, 42vmin, 330px);
+    width: clamp(150px, 40vmin, 320px);
   }
 
   .parent {

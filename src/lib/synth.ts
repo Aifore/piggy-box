@@ -205,3 +205,90 @@ export const calls: Record<AnimalId, Sound> = {
     })
   }),
 }
+
+/** 一段细小的拨弦，画画时随线条响起 */
+export const twinkle = (height: number): Sound => (ctx, out, t) => {
+  const f = scale[Math.min(scale.length - 1, Math.max(0, Math.floor(height * scale.length)))]
+  voice(ctx, out, t, { wave: 'triangle', pitch: [[0, f]], volume: [[0, 0], [0.01, 0.13], [0.22, 0]] })
+}
+
+export const swoosh: Sound = (ctx, out, t) =>
+  voice(ctx, out, t, {
+    wave: 'noise',
+    filter: { type: 'bandpass', freq: [[0, 500], [0.18, 2600], [0.35, 900]], q: 1 },
+    volume: [[0, 0], [0.12, 0.5], [0.35, 0]],
+  })
+
+/** 乐器。f 是音高，打击乐不用 */
+type Instrument = (f: number) => Sound
+export const instruments = {
+  piano: (f) => (ctx, out, t) => {
+    voice(ctx, out, t, { wave: 'triangle', pitch: [[0, f]], volume: [[0, 0], [0.008, 0.6], [0.25, 0.25], [1, 0]] })
+    voice(ctx, out, t, { wave: 'sine', pitch: [[0, f * 2]], volume: [[0, 0], [0.008, 0.2], [0.4, 0]] })
+  },
+  trumpet: (f) => (ctx, out, t) =>
+    voice(ctx, out, t, {
+      wave: 'sawtooth',
+      pitch: [[0, f * 0.97], [0.05, f]],
+      filter: { type: 'lowpass', freq: [[0, 800], [0.08, 2600], [0.5, 1500]], q: 1 },
+      volume: [[0, 0], [0.04, 0.42], [0.35, 0.34], [0.55, 0]],
+    }),
+  tuba: (f) => (ctx, out, t) => {
+    voice(ctx, out, t, {
+      wave: 'sawtooth',
+      pitch: [[0, f * 0.96], [0.06, f]],
+      filter: { type: 'lowpass', freq: [[0, 400], [0.1, 1100], [0.6, 600]], q: 1 },
+      volume: [[0, 0], [0.05, 0.42], [0.4, 0.36], [0.65, 0]],
+    })
+    voice(ctx, out, t, { wave: 'sine', pitch: [[0, f / 2]], volume: [[0, 0], [0.05, 0.35], [0.65, 0]] })
+  },
+  flute: (f) => (ctx, out, t) => {
+    voice(ctx, out, t, {
+      wave: 'sine',
+      pitch: [[0, f], [0.2, f], [0.28, f * 1.008], [0.36, f * 0.994], [0.44, f * 1.008], [0.52, f]],
+      volume: [[0, 0], [0.07, 0.5], [0.45, 0.42], [0.65, 0]],
+    })
+    voice(ctx, out, t, {
+      wave: 'noise',
+      filter: { type: 'bandpass', freq: [[0, f * 2]], q: 6 },
+      volume: [[0, 0], [0.04, 0.2], [0.14, 0.05], [0.5, 0]],
+    })
+  },
+  harp: (f) => (ctx, out, t) => {
+    voice(ctx, out, t, { wave: 'triangle', pitch: [[0, f]], volume: [[0, 0], [0.004, 0.6], [0.12, 0.3], [1.4, 0]] })
+    voice(ctx, out, t, { wave: 'sine', pitch: [[0, f * 3]], volume: [[0, 0], [0.004, 0.16], [0.2, 0]] })
+  },
+  xylophone: (f) => (ctx, out, t) => {
+    voice(ctx, out, t, { wave: 'sine', pitch: [[0, f * 2]], volume: [[0, 0], [0.003, 0.6], [0.1, 0.2], [0.4, 0]] })
+    voice(ctx, out, t, { wave: 'sine', pitch: [[0, f * 6]], volume: [[0, 0], [0.003, 0.22], [0.06, 0]] })
+  },
+  drum: () => (ctx, out, t) => {
+    voice(ctx, out, t, { wave: 'sine', pitch: [[0, 190], [0.07, 90], [0.3, 62]], volume: [[0, 0], [0.004, 0.95], [0.3, 0]] })
+    voice(ctx, out, t, {
+      wave: 'noise',
+      filter: { type: 'lowpass', freq: [[0, 1800]], q: 1 },
+      volume: [[0, 0.3], [0.05, 0]],
+    })
+  },
+  clapper: () => (ctx, out, t) =>
+    [0, 0.09].forEach((gap) =>
+      voice(ctx, out, t + gap, {
+        wave: 'square',
+        pitch: [[0, 1250], [0.04, 950]],
+        filter: { type: 'bandpass', freq: [[0, 1500]], q: 3 },
+        volume: [[0, 0], [0.003, 0.8], [0.05, 0]],
+      }),
+    ),
+} satisfies Record<string, Instrument>
+
+/** 伴奏里的沙锤 */
+export const shaker: Sound = (ctx, out, t) =>
+  voice(ctx, out, t, {
+    wave: 'noise',
+    filter: { type: 'highpass', freq: [[0, 5000]], q: 1 },
+    volume: [[0, 0], [0.015, 0.16], [0.06, 0]],
+  })
+
+/** 伴奏里的低音 */
+export const bass = (f: number): Sound => (ctx, out, t) =>
+  voice(ctx, out, t, { wave: 'triangle', pitch: [[0, f]], volume: [[0, 0], [0.01, 0.4], [0.35, 0]] })
