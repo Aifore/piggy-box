@@ -55,6 +55,7 @@
     border-radius: 99px;
     background: #ffffffb3;
     font-size: 15px;
+    white-space: nowrap;
     touch-action: none;
   }
 

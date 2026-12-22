@@ -24,8 +24,18 @@
   <div class="piggy"><Piggy /></div>
 {/snippet}
 
+{#snippet parent()}
+  <div class="parent">
+    <HoldButton label="家长设置，长按打开" onhold={() => (settingsOpen = true)}>家长长按</HoldButton>
+  </div>
+{/snippet}
+
 <main inert={settingsOpen}>
-  <h1>小猪盒子</h1>
+  <header>
+    {#if portrait.current}{@render pig()}{/if}
+    <h1>小猪盒子</h1>
+    {#if portrait.current}{@render parent()}{/if}
+  </header>
 
   <div class="games">
     {#each games as game (game.id)}
@@ -34,13 +44,9 @@
         <span>{game.name}</span>
       </button>
     {/each}
-    {#if portrait.current}{@render pig()}{/if}
-  </div>
-
-  {#if !portrait.current}{@render pig()}{/if}
-
-  <div class="parent">
-    <HoldButton label="家长设置，长按打开" onhold={() => (settingsOpen = true)}>家长长按</HoldButton>
+    {#if !portrait.current}
+      <div class="corner">{@render pig()}{@render parent()}</div>
+    {/if}
   </div>
 </main>
 
@@ -51,21 +57,31 @@
 <style>
   main {
     --gap: clamp(6px, 1.8vmin, 24px);
-    /* 竖屏一行四个，小猪站在最后一格 */
-    --tile: min((100vw - 32px - 3 * var(--gap)) / 4, (100vh - 150px) / 5.1, 230px);
+    --pig: clamp(54px, 13vmin, 120px);
+    --room: calc(100vh - var(--safe-top) - var(--safe-bottom));
+    /* 竖屏四个一行，排五行。格子的高大约是宽的 1.11 倍 */
+    --tile: min((100vw - 32px - 3 * var(--gap)) / 4, (var(--room) - var(--pig) - 62px - 4 * var(--gap)) / 5.6, 230px);
     position: absolute;
     inset: 0;
     display: grid;
     grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
     justify-items: center;
-    gap: 1.5vmin;
-    padding: calc(var(--safe-top) + 16px) calc(var(--safe-right) + 12px) calc(var(--safe-bottom) + 12px)
+    gap: 1vmin;
+    padding: calc(var(--safe-top) + 12px) calc(var(--safe-right) + 12px) calc(var(--safe-bottom) + 8px)
       calc(var(--safe-left) + 12px);
   }
 
+  header {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+  }
+
   h1 {
+    grid-column: 2;
     margin: 0;
-    font-size: clamp(28px, 6.4vmin, 54px);
+    font-size: clamp(26px, 6.4vmin, 54px);
     font-weight: 800;
     letter-spacing: 0.08em;
   }
@@ -77,7 +93,7 @@
     grid-template-columns: repeat(4, var(--tile));
     justify-content: center;
     gap: calc(var(--gap) + 4px) var(--gap);
-    padding: 4px 4px 14px;
+    padding: 4px 4px 12px;
     overflow-y: auto;
   }
 
@@ -104,43 +120,62 @@
     margin: 0 auto 3%;
   }
 
-  .piggy {
-    align-self: end;
-    width: 100%;
+  header .piggy {
+    width: var(--pig);
+    margin-left: 6px;
   }
 
   .parent {
-    position: absolute;
-    right: calc(var(--safe-right) + 14px);
-    bottom: calc(var(--safe-bottom) + 14px);
+    justify-self: end;
   }
 
-  /* 横屏：小猪在左，游戏在右边排三行 */
+  /* 横屏：七个一行，排三行，最后一格是小猪和家长按钮 */
   @media (orientation: landscape) {
     main {
-      --tile: min((78vw - 40px - 4 * var(--gap)) / 5, (100vh - 56px) / 3.5, 230px);
-      grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) auto;
-    }
-
-    h1 {
-      align-self: end;
-      font-size: clamp(22px, 4vw, 54px);
+      --tile: min((100vw - 2 * var(--safe-left) - 36px - 6 * var(--gap)) / 7, (var(--room) - 126px - 2 * var(--gap)) / 3.4, 230px);
     }
 
     .games {
-      grid-area: 1 / 2 / 3 / 3;
-      grid-template-columns: repeat(5, var(--tile));
+      grid-template-columns: repeat(7, var(--tile));
     }
 
-    .piggy {
-      grid-area: 2 / 1;
-      width: min(100%, 46vh, 340px);
-      margin-bottom: 58px;
+    .corner {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 4px;
+      /* 不把这一行撑高 */
+      height: 0;
+      min-height: 100%;
     }
 
-    .parent {
-      right: auto;
-      left: calc(var(--safe-left) + 14px);
+    .corner .piggy {
+      width: 72%;
+    }
+  }
+
+  /* 横着的手机太矮，标题让位给游戏 */
+  @media (orientation: landscape) and (max-height: 480px) {
+    main {
+      --tile: min((100vw - 2 * var(--safe-left) - 36px - 6 * var(--gap)) / 7, (var(--room) - 44px - 2 * var(--gap)) / 3.4);
+    }
+
+    header {
+      display: none;
+    }
+
+    .games {
+      grid-row: 1 / 3;
+    }
+
+    .corner .piggy {
+      width: 50%;
+    }
+
+    .corner .parent :global(button) {
+      padding: 7px 9px;
+      font-size: 13px;
     }
   }
 </style>

@@ -270,6 +270,32 @@ export const puff: Sound = (ctx, out, t) =>
     volume: [[0, 0], [0.04, 0.5], [0.28, 0]],
   })
 
+/** 扑通一声水花 */
+export const splash: Sound = (ctx, out, t) => {
+  voice(ctx, out, t, {
+    wave: 'noise',
+    filter: { type: 'bandpass', freq: [[0, 700], [0.1, 2400], [0.4, 900]], q: 0.8 },
+    volume: [[0, 0], [0.02, 0.5], [0.4, 0]],
+  })
+  voice(ctx, out, t, { wave: 'sine', pitch: [[0, 520], [0.16, 180]], volume: [[0, 0], [0.01, 0.4], [0.18, 0]] })
+}
+
+/** 咳咳 */
+export const cough: Sound = repeat(2, 0.26, (ctx, out, t) =>
+  voice(ctx, out, t, {
+    wave: 'noise',
+    filter: { type: 'bandpass', freq: [[0, 1100], [0.14, 500]], q: 1.4 },
+    volume: [[0, 0], [0.012, 0.9], [0.06, 0.4], [0.16, 0]],
+  }),
+)
+
+/** 小汽车嘀嘀 */
+export const honk: Sound = repeat(2, 0.2, (ctx, out, t) =>
+  [494, 622].forEach((f) =>
+    voice(ctx, out, t, { wave: 'triangle', pitch: [[0, f]], volume: [[0, 0], [0.01, 0.2], [0.12, 0.18], [0.15, 0]] }),
+  ),
+)
+
 /** 乐器。f 是音高，打击乐不用 */
 type Instrument = (f: number) => Sound
 export const instruments = {

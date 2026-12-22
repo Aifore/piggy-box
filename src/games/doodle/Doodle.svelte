@@ -46,8 +46,9 @@
    */
   let side = 0
   let ratio = 1
-  /** 有没有还没存的改动 */
-  let changed = false
+  /** 改到第几版了，已经交去写盘的是第几版 */
+  let version = 0
+  let written = 0
   /** 上次的画读回来之前先不存，免得把它盖掉 */
   let restored = false
   let discarded = false
@@ -123,12 +124,12 @@
       }
     }
     restored = true
-    if (changed) saveSoon()
+    if (version > written) saveSoon()
   }
 
   let saveTimer: ReturnType<typeof setTimeout> | undefined
   function saveSoon() {
-    changed = true
+    version++
     clearTimeout(saveTimer)
     saveTimer = setTimeout(() => save(), 500)
   }
@@ -142,18 +143,22 @@
   /** leaving：正要退出或切到后台，不能等 */
   function save(leaving = false) {
     clearTimeout(saveTimer)
-    if (!changed || !restored) return
-    changed = false
+    if (version === written || !restored) return
     const size = side
+    const at = version
     // 用 pen.canvas：退出之后 canvas 这个绑定就没有了
-    const blob = leaving
-      ? encodeNow(pen.canvas)
-      : new Promise<Blob | null>((resolve) => pen.canvas.toBlob(resolve))
-    // 一个接一个写，后画的不会被先画的盖掉
-    saving = saving.then(async () => {
-      const image = await blob
-      if (image) await keep(KEY, { image, side: size } satisfies Picture)
-    })
+    if (leaving) write(encodeNow(pen.canvas), size, at)
+    else
+      pen.canvas.toBlob((image) => {
+        // 压缩的时候可能已经退出，并且存过更新的了
+        if (image && at > written) write(image, size, at)
+      })
+  }
+
+  /** 一个接一个写，后画的不会被先画的盖掉 */
+  function write(image: Blob, size: number, at: number) {
+    written = at
+    saving = saving.then(() => keep(KEY, { image, side: size } satisfies Picture))
   }
 
   interface Stroke {
