@@ -1,0 +1,180 @@
+import type { AnimalId } from '../art/animals'
+
+/**
+ * 全部声音都由代码合成，不依赖音频文件。
+ * 每个函数把声音接到 out，从 t 时刻开始播放。
+ */
+type Ctx = BaseAudioContext
+type Curve = [seconds: number, value: number][]
+export type Sound = (ctx: Ctx, out: AudioNode, t: number) => void
+
+function follow(param: AudioParam, t: number, curve: Curve) {
+  curve.forEach(([at, value], i) => {
+    if (i === 0) param.setValueAtTime(value, t + at)
+    else param.linearRampToValueAtTime(value, t + at)
+  })
+}
+
+const noiseCache = new WeakMap<Ctx, AudioBuffer>()
+function noise(ctx: Ctx) {
+  let buffer = noiseCache.get(ctx)
+  if (!buffer) {
+    buffer = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate)
+    const data = buffer.getChannelData(0)
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
+    noiseCache.set(ctx, buffer)
+  }
+  const source = ctx.createBufferSource()
+  source.buffer = buffer
+  source.loop = true
+  return source
+}
+
+interface Voice {
+  wave: OscillatorType | 'noise'
+  pitch?: Curve
+  volume: Curve
+  filter?: { type: BiquadFilterType; freq: Curve; q?: number }
+  /** 音量抖动，用来做“咩”和“呱”的颤声 */
+  tremolo?: { rate: number; depth: number }
+}
+
+function voice(ctx: Ctx, out: AudioNode, t: number, v: Voice) {
+  const end = t + v.volume[v.volume.length - 1][0]
+  let source: AudioScheduledSourceNode
+  if (v.wave === 'noise') {
+    source = noise(ctx)
+  } else {
+    const osc = ctx.createOscillator()
+    osc.type = v.wave
+    follow(osc.frequency, t, v.pitch ?? [[0, 440]])
+    source = osc
+  }
+  let node: AudioNode = source
+  if (v.filter) {
+    const filter = ctx.createBiquadFilter()
+    filter.type = v.filter.type
+    filter.Q.value = v.filter.q ?? 1
+    follow(filter.frequency, t, v.filter.freq)
+    node = node.connect(filter)
+  }
+  if (v.tremolo) {
+    const gain = ctx.createGain()
+    gain.gain.value = 1 - v.tremolo.depth / 2
+    const lfo = ctx.createOscillator()
+    lfo.frequency.value = v.tremolo.rate
+    const depth = ctx.createGain()
+    depth.gain.value = v.tremolo.depth / 2
+    lfo.connect(depth).connect(gain.gain)
+    lfo.start(t)
+    lfo.stop(end)
+    node = node.connect(gain)
+  }
+  const volume = ctx.createGain()
+  volume.gain.value = 0
+  follow(volume.gain, t, v.volume)
+  node.connect(volume).connect(out)
+  source.start(t)
+  source.stop(end + 0.02)
+}
+
+/** 五声音阶：随便怎么连着点都好听 */
+const scale = [523, 587, 659, 784, 880, 1047, 1175, 1319]
+
+export const pop = (step: number): Sound => (ctx, out, t) => {
+  const f = scale[step % scale.length]
+  voice(ctx, out, t, { wave: 'sine', pitch: [[0, 300], [0.06, 1100]], volume: [[0, 0.5], [0.07, 0]] })
+  voice(ctx, out, t + 0.03, { wave: 'triangle', pitch: [[0, f]], volume: [[0, 0], [0.01, 0.3], [0.35, 0]] })
+}
+
+export const bloop: Sound = (ctx, out, t) =>
+  voice(ctx, out, t, { wave: 'sine', pitch: [[0, 260], [0.12, 420]], volume: [[0, 0], [0.02, 0.18], [0.14, 0]] })
+
+export const fanfare: Sound = (ctx, out, t) =>
+  [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) =>
+    voice(ctx, out, t + i * 0.13, {
+      wave: 'triangle',
+      pitch: [[0, f]],
+      volume: [[0, 0], [0.02, 0.4], [i === 6 ? 0.9 : 0.25, 0]],
+    }),
+  )
+
+const repeat = (times: number, gap: number, sound: Sound): Sound => (ctx, out, t) => {
+  for (let i = 0; i < times; i++) sound(ctx, out, t + i * gap)
+}
+
+export const calls: Record<AnimalId, Sound> = {
+  cat: (ctx, out, t) =>
+    voice(ctx, out, t, {
+      wave: 'sawtooth',
+      pitch: [[0, 480], [0.18, 740], [0.7, 430]],
+      filter: { type: 'bandpass', freq: [[0, 700], [0.22, 2000], [0.7, 800]], q: 1.6 },
+      volume: [[0, 0], [0.09, 0.7], [0.4, 0.6], [0.7, 0]],
+    }),
+  dog: repeat(2, 0.27, (ctx, out, t) => {
+    voice(ctx, out, t, {
+      wave: 'sawtooth',
+      pitch: [[0, 260], [0.04, 430], [0.16, 170]],
+      filter: { type: 'lowpass', freq: [[0, 700], [0.05, 1700], [0.16, 500]], q: 2 },
+      volume: [[0, 0], [0.015, 0.7], [0.08, 0.5], [0.17, 0]],
+    })
+    voice(ctx, out, t, {
+      wave: 'noise',
+      filter: { type: 'bandpass', freq: [[0, 1000]], q: 1 },
+      volume: [[0, 0], [0.01, 0.35], [0.09, 0]],
+    })
+  }),
+  duck: repeat(3, 0.21, (ctx, out, t) =>
+    voice(ctx, out, t, {
+      wave: 'sawtooth',
+      pitch: [[0, 310], [0.15, 220]],
+      filter: { type: 'bandpass', freq: [[0, 1500], [0.15, 1050]], q: 3 },
+      volume: [[0, 0], [0.015, 1.7], [0.1, 1.4], [0.16, 0]],
+    }),
+  ),
+  cow: (ctx, out, t) =>
+    voice(ctx, out, t, {
+      wave: 'sawtooth',
+      pitch: [[0, 135], [0.35, 175], [0.9, 165], [1.2, 115]],
+      filter: { type: 'lowpass', freq: [[0, 260], [0.4, 950], [0.9, 800], [1.2, 300]], q: 3 },
+      volume: [[0, 0], [0.15, 0.6], [0.9, 0.55], [1.2, 0]],
+    }),
+  frog: repeat(2, 0.34, (ctx, out, t) =>
+    voice(ctx, out, t, {
+      wave: 'sawtooth',
+      pitch: [[0, 140], [0.12, 125], [0.26, 190]],
+      filter: { type: 'bandpass', freq: [[0, 700], [0.26, 1500]], q: 2 },
+      tremolo: { rate: 32, depth: 0.9 },
+      volume: [[0, 0], [0.03, 1.7], [0.2, 1.7], [0.27, 0]],
+    }),
+  ),
+  sheep: (ctx, out, t) =>
+    voice(ctx, out, t, {
+      wave: 'sawtooth',
+      pitch: [[0, 340], [0.1, 390], [0.85, 330]],
+      filter: { type: 'bandpass', freq: [[0, 600], [0.12, 1400], [0.85, 1200]], q: 1.5 },
+      tremolo: { rate: 9, depth: 0.7 },
+      volume: [[0, 0], [0.08, 1.3], [0.65, 1.1], [0.85, 0]],
+    }),
+  bird: repeat(4, 0.14, (ctx, out, t) =>
+    voice(ctx, out, t, {
+      wave: 'sine',
+      pitch: [[0, 2300], [0.04, 3300], [0.09, 2600]],
+      volume: [[0, 0], [0.015, 0.3], [0.06, 0.25], [0.1, 0]],
+    }),
+  ),
+  pig: repeat(2, 0.3, (ctx, out, t) => {
+    voice(ctx, out, t, {
+      wave: 'sawtooth',
+      pitch: [[0, 150], [0.12, 290], [0.2, 200]],
+      filter: { type: 'bandpass', freq: [[0, 500], [0.12, 1200], [0.2, 700]], q: 1.4 },
+      tremolo: { rate: 42, depth: 0.7 },
+      volume: [[0, 0], [0.03, 1.4], [0.14, 1.1], [0.21, 0]],
+    })
+    voice(ctx, out, t, {
+      wave: 'noise',
+      filter: { type: 'bandpass', freq: [[0, 450], [0.2, 900]], q: 1.5 },
+      volume: [[0, 0], [0.04, 0.35], [0.2, 0]],
+    })
+  }),
+}
