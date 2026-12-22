@@ -112,7 +112,12 @@
 </div>
 
 {#if party}
-  <Party friends={animalIds} {onexit} onagain={again} />
+  <Party
+    friends={animalIds.map((id) => animals[id])}
+    onpoke={(i) => playSound(calls[animalIds[i]])}
+    {onexit}
+    onagain={again}
+  />
 {/if}
 
 <style>

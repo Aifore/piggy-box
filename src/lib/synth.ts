@@ -99,9 +99,36 @@ export const fanfare: Sound = (ctx, out, t) =>
     }),
   )
 
+/** 喂错时小猪的“嗯——”，软软的，不是警报 */
+export const hum: Sound = (ctx, out, t) =>
+  [330, 270].forEach((f, i) =>
+    voice(ctx, out, t + i * 0.2, {
+      wave: 'triangle',
+      pitch: [[0, f], [0.18, f * 0.94]],
+      volume: [[0, 0], [0.03, 0.4], [0.2, 0]],
+    }),
+  )
+
 const repeat = (times: number, gap: number, sound: Sound): Sound => (ctx, out, t) => {
   for (let i = 0; i < times; i++) sound(ctx, out, t + i * gap)
 }
+
+export const munch: Sound = repeat(3, 0.2, (ctx, out, t) =>
+  voice(ctx, out, t, {
+    wave: 'noise',
+    filter: { type: 'bandpass', freq: [[0, 2200], [0.1, 900]], q: 1.2 },
+    volume: [[0, 0], [0.01, 1.4], [0.05, 0.45], [0.11, 0]],
+  }),
+)
+
+export const burp: Sound = (ctx, out, t) =>
+  voice(ctx, out, t, {
+    wave: 'sawtooth',
+    pitch: [[0, 95], [0.2, 130], [0.6, 80]],
+    filter: { type: 'lowpass', freq: [[0, 500], [0.2, 1100], [0.6, 400]], q: 3 },
+    tremolo: { rate: 26, depth: 0.6 },
+    volume: [[0, 0], [0.04, 0.6], [0.4, 0.5], [0.6, 0]],
+  })
 
 export const calls: Record<AnimalId, Sound> = {
   cat: (ctx, out, t) =>

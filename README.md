@@ -42,6 +42,7 @@ npm run build
 | 位置 | 用途 |
 |---|---|
 | `src/art/animals.ts` | 8 只动物的名字和图片 |
+| `src/art/foods.ts` | 10 样食物的名字、量词、颜色和图片 |
 | `src/lib/audio.ts` | `playSound` 播放音效，`speak` 说中文 |
 | `src/lib/synth.ts` | 合成的音效和动物叫声 |
 | `src/shell/Party.svelte` | 一局结束的庆祝画面 |

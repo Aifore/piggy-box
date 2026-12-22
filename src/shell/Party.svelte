@@ -1,14 +1,18 @@
 <script lang="ts">
-  import { animals, type AnimalId } from '../art/animals'
-  import { playSound } from '../lib/audio'
-  import { calls } from '../lib/synth'
-
   /** 一局结束时的庆祝，各个游戏通用 */
   let {
     friends,
+    onpoke,
     onagain,
     onexit,
-  }: { friends: readonly AnimalId[]; onagain: () => void; onexit: () => void } = $props()
+  }: {
+    /** 站出来跳舞的动物、食物等 */
+    friends: readonly { name: string; image: string }[]
+    /** 点了第几个 */
+    onpoke: (index: number) => void
+    onagain: () => void
+    onexit: () => void
+  } = $props()
 
   const colors = ['#ff8fb1', '#ffc24d', '#7ddc7a', '#6cb8ff', '#b79bff']
   const confetti = Array.from({ length: 40 }, (_, i) => ({
@@ -27,13 +31,9 @@
   </div>
 
   <div class="friends">
-    {#each friends as id, i (id)}
-      <button
-        aria-label={animals[id].name}
-        style="animation-delay:{i * 0.09}s"
-        onpointerdown={() => playSound(calls[id])}
-      >
-        <img src={animals[id].image} alt="" draggable="false" />
+    {#each friends as { name, image }, i (name)}
+      <button aria-label={name} style="animation-delay:{i * 0.09}s" onclick={() => onpoke(i)}>
+        <img src={image} alt="" draggable="false" />
       </button>
     {/each}
   </div>
@@ -66,12 +66,16 @@
   }
 
   .friends {
-    display: grid;
-    grid-template-columns: repeat(4, min(21vw, 24vh, 170px));
+    --size: min(21vw, 24vh, 170px);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
     gap: 2vmin;
+    max-width: calc(var(--size) * 4 + 6vmin + 1px);
   }
 
   .friends button {
+    width: var(--size);
     animation: dance 0.9s ease-in-out infinite alternate;
   }
 
