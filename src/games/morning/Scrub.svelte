@@ -1,7 +1,7 @@
 <script lang="ts">
   import { untrack, type Snippet } from 'svelte'
-  import { playSound, speak } from '../../lib/audio'
-  import { pop, scrub } from '../../lib/synth'
+  import { playSound } from '../../lib/audio'
+  import { ding, pop, scrub } from '../../lib/synth'
   import { createReminder, createTimers, whileAwake } from '../../lib/timers.svelte'
 
   /** 拿着工具来回擦，把脏东西擦干净。刷牙和洗澡都用它。 */
@@ -14,8 +14,7 @@
     tool,
     toolSize,
     tip = { x: 0.5, y: 0.5 },
-    prompt,
-    praise,
+    label,
     ondone,
     children,
   }: {
@@ -29,8 +28,8 @@
     toolSize: number
     /** 工具图上真正擦到东西的位置，0 到 1 */
     tip?: { x: number; y: number }
-    prompt: string
-    praise: string
+    /** 读屏软件念的 */
+    label: string
     ondone: () => void
     children: Snippet<[done: boolean]>
   } = $props()
@@ -40,6 +39,8 @@
   const home = untrack(() => ({ x: width * 0.84, y: height * 0.86 }))
   let hand = $state({ ...home })
   let holding = $state(false)
+  /** 好一会儿没动手，工具晃得更明显 */
+  let urging = $state(false)
   let foam = $state<{ id: number; x: number; y: number; r: number }[]>([])
   let nextId = 0
   let travel = 0
@@ -50,14 +51,12 @@
   const done = $derived(left.every((amount) => amount <= 0))
 
   const later = createTimers()
-  const reminder = createReminder(later, (count) => count < 2 && speak(prompt))
+  const reminder = createReminder(later, () => (urging = true))
 
   whileAwake(
     () => paused,
-    (first) => {
-      if (done) return
-      speak(prompt, first ? 1 : 0.5)
-      reminder.restart()
+    () => {
+      if (!done) reminder.restart()
     },
     () => {
       reminder.stop()
@@ -81,6 +80,7 @@
     finger = event.pointerId
     svg.setPointerCapture(event.pointerId)
     holding = true
+    urging = false
     last = hand = point(event)
     // 只是点一下也能擦掉一些
     rub(hand, toolSize * 0.35)
@@ -132,8 +132,8 @@
     release()
     reminder.stop()
     hand = { ...home }
-    speak(praise, 0.5)
-    later(3.4, ondone)
+    playSound(ding, 0.3)
+    later(2.2, ondone)
   }
 </script>
 
@@ -142,7 +142,7 @@
   bind:this={svg}
   viewBox="0 0 {width} {height}"
   role="application"
-  aria-label={prompt}
+  aria-label={label}
   data-left={left.filter((amount) => amount > 0).length}
   onpointerdown={ondown}
   onpointermove={onmove}
@@ -182,7 +182,7 @@
     {/each}
   {/if}
   <image
-    class={['tool', { holding, idle: !holding && !done }]}
+    class={['tool', { holding, idle: !holding && !done, urging }]}
     href={tool}
     x={hand.x - toolSize * tip.x}
     y={hand.y - toolSize * tip.y}
@@ -229,6 +229,10 @@
 
   .tool.idle {
     animation: wave 1s ease-in-out infinite alternate;
+  }
+
+  .tool.idle.urging {
+    animation-duration: 0.35s;
   }
 
   @keyframes burst {

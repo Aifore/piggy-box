@@ -2,13 +2,13 @@
   import { untrack } from 'svelte'
   import { animals } from '../../art/animals'
   import { care, type CareId } from '../../art/care'
-  import { playSound, sayHello, speak } from '../../lib/audio'
+  import { playSound, sayHello } from '../../lib/audio'
   import { atRest, centerOf, Drags, type DragItem } from '../../lib/drags'
   import { bloop, calls, cough, fanfare, hum, pop } from '../../lib/synth'
   import { createReminder, createTimers, whileAwake } from '../../lib/timers.svelte'
   import Party from '../../shell/Party.svelte'
   import type { GameProps } from '../types'
-  import { ailments, complain, makeRound } from './patients'
+  import { complain, makeRound } from './patients'
 
   let { paused, level, ...ending }: GameProps = $props()
 
@@ -41,14 +41,14 @@
   const reminder = createReminder(later, (count) => {
     if (!need || tools.some((tool) => tool.state === 'held')) return
     hint = true
-    if (count < 3) tell(true)
+    if (count < 3) moan()
   })
 
   whileAwake(
     () => paused,
     (first) => {
       if (party || !need) return
-      tell(level === 0, first ? 1.3 : 0.5)
+      moan(first ? 0.8 : 0.5)
       reminder.restart()
     },
     () => {
@@ -57,11 +57,18 @@
     },
   )
 
-  /** 说哪里不舒服；第一局和提醒时再说该用什么 */
-  function tell(withHelp: boolean, delay = 0) {
-    if (!need) return
+  /** 咳嗽是听得见的，其他毛病看画面。第一关直接提示该用什么 */
+  function moan(delay = 0) {
     if (need === 'cup') playSound(cough, delay)
-    speak(`${complain(patient.animal, need)}。${withHelp ? ailments[need].help : '该用什么帮它呀？'}`, delay + (need === 'cup' ? 0.6 : 0))
+    if (need && level === 0) hint = true
+  }
+
+  /** 点一点生病的小动物，提示该用什么；好了就高兴地叫一声 */
+  function ask() {
+    if (paused) return
+    if (!need) return playSound(calls[patient.animal])
+    hint = true
+    moan()
   }
 
   const drags = new Drags<Tool>({
@@ -86,36 +93,29 @@
       refusing = true
       later(0.6, () => (refusing = false))
       if (++mistakes >= 2) hint = true
-      speak(`现在还不用${care[tool.id].name}。${complain(patient.animal, need)}哦！`, 0.4)
       reminder.restart()
       return
     }
-    const { done } = ailments[need]
     treated.push(need)
     mistakes = 0
     hint = false
     tools = tools.map((t) => (t === tool ? { ...t, ...atRest(), copy: t.copy + 1 } : t))
     playSound(pop(treated.length * 2))
-    speak(done, 0.3)
     if (need) {
       reminder.restart()
-      later(2.4, () => tell(level === 0))
+      later(1, moan)
     } else recover()
   }
 
   function recover() {
     reminder.stop()
     drags.cancelAll()
-    later(2, () => {
-      playSound(calls[patient.animal])
-      speak(`${animal.name}好啦！谢谢小医生！`, 0.9)
-    })
-    if (index < round.length - 1) later(5.4, () => start(index + 1))
+    later(0.9, () => playSound(calls[patient.animal]))
+    if (index < round.length - 1) later(3, () => start(index + 1))
     else
-      later(5.4, () => {
+      later(3, () => {
         party = true
         playSound(fanfare)
-        if (!paused) speak('太棒啦！大家都健健康康的！', 1.2)
       })
   }
 
@@ -127,7 +127,7 @@
     hint = false
     playSound(pop(at))
     if (paused) return
-    tell(level === 0, 0.8)
+    moan(0.6)
     reminder.restart()
   }
 </script>
@@ -137,9 +137,9 @@
     <button
       class={['bed', need, { well, refusing }]}
       bind:this={bed}
-      aria-label={animal.name}
+      aria-label={need ? complain(patient.animal, need) : animal.name}
       data-need={need ?? ''}
-      onclick={() => !paused && (need ? tell(true) : playSound(calls[patient.animal]))}
+      onclick={ask}
     >
       <svg viewBox="0 0 400 330">
         <ellipse cx="200" cy="318" rx="190" ry="12" fill="#4a344022" />
@@ -207,7 +207,7 @@
 {#if party}
   <Party
     friends={round.map((p) => animals[p.animal])}
-    onpoke={(i) => sayHello(round[i].animal, animals[round[i].animal].name)}
+    onpoke={(i) => sayHello(round[i].animal)}
     {level}
     {...ending}
   />

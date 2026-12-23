@@ -2,7 +2,7 @@
   import { untrack } from 'svelte'
   import { animals } from '../../art/animals'
   import { foodIds, foods } from '../../art/foods'
-  import { playSound, speak } from '../../lib/audio'
+  import { playSound } from '../../lib/audio'
   import { shuffle } from '../../lib/shuffle'
   import { calls, fanfare, munch, pop, twinkle } from '../../lib/synth'
   import { createReminder, createTimers, whileAwake } from '../../lib/timers.svelte'
@@ -56,26 +56,19 @@
   const ahead = $derived(route(maze, here, maze.goal).slice(1, 5))
 
   const later = createTimers()
-  const reminder = createReminder(later, (count) => {
-    if (eaten) return
-    hinting = true
-    if (count < 2) speak('跟着小脚印走走看！')
+  const reminder = createReminder(later, () => {
+    if (!eaten) hinting = true
   })
 
   whileAwake(
     () => paused,
-    (first) => !party && !eaten && ask(first ? 1.3 : 0.5),
+    () => !party && !eaten && reminder.restart(),
     () => {
       reminder.stop()
       finger = null
       plan = []
     },
   )
-
-  function ask(delay: number) {
-    speak(`带小猪去吃${food.name}吧！`, delay)
-    reminder.restart()
-  }
 
   function cellAt(event: PointerEvent) {
     const box = board!.getBoundingClientRect()
@@ -125,13 +118,11 @@
     reminder.stop()
     playSound(munch, 0.25)
     playSound(calls.pig, 0.95)
-    speak(`吃到${food.name}啦，真好吃！`, 1.4)
-    if (index < round.length - 1) later(3.8, () => start(index + 1))
+    if (index < round.length - 1) later(2.4, () => start(index + 1))
     else
-      later(3.8, () => {
+      later(2.4, () => {
         party = true
         playSound(fanfare)
-        if (!paused) speak('太棒啦！小猪吃得饱饱的！', 1.2)
       })
   }
 
@@ -143,7 +134,7 @@
     eaten = false
     hinting = false
     playSound(pop(at))
-    if (!paused) ask(0.4)
+    if (!paused) reminder.restart()
   }
 
   function onkeydown(event: KeyboardEvent) {
@@ -224,7 +215,7 @@
 {#if party}
   <Party
     friends={round.map((r) => foods[r.food])}
-    onpoke={(i) => speak(foods[round[i].food].name)}
+    onpoke={() => playSound(munch)}
     {level}
     {...ending}
   />

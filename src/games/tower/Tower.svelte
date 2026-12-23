@@ -1,7 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte'
   import { animals } from '../../art/animals'
-  import { playSound, sayHello, speak } from '../../lib/audio'
+  import { playSound, sayHello } from '../../lib/audio'
   import { atRest, centerOf, Drags, flyTo, type DragItem } from '../../lib/drags'
   import { bloop, calls, fanfare, hum, pop } from '../../lib/synth'
   import { createReminder, createTimers, whileAwake } from '../../lib/timers.svelte'
@@ -31,8 +31,6 @@
 
   const task = $derived(round[index])
   const rings = $derived(task.kind === 'rings')
-  /** 这一题要先找大的 */
-  const shrinking = $derived(task.kind !== 'line')
   const count = $derived(items.filter((item) => item.state === 'done').length)
   const complete = $derived(count === items.length)
 
@@ -44,41 +42,18 @@
   const reminder = createReminder(later, (times) => {
     if (complete || items.some((item) => item.state === 'held')) return
     hint = times > 0 || level === 0
-    if (times < 2) speak(which())
   })
-
-  const which = () =>
-    shrinking
-      ? count === 0
-        ? rings
-          ? '先找最大的圈圈！'
-          : '先找最大的那个！'
-        : '剩下的里面，哪个最大呀？'
-      : count === 0
-        ? '先找最小的那个！'
-        : '剩下的里面，哪个最小呀？'
 
   whileAwake(
     () => paused,
-    (first) => {
-      if (party || complete) return
-      ask(first ? 1.3 : 0.5)
+    () => {
+      if (!party && !complete) reminder.restart()
     },
     () => {
       reminder.stop()
       drags.cancelAll()
     },
   )
-
-  function ask(delay: number) {
-    speak(
-      rings
-        ? '叠一座高高的塔！大的放下面，小的放上面！'
-        : `${animals[task.animal].name}们来排队啦！${shrinking ? '大的站前面，从大到小站好！' : '从小到大站好！'}`,
-      delay,
-    )
-    reminder.restart()
-  }
 
   const drags = new Drags<Item>({
     grab() {
@@ -103,7 +78,6 @@
       shaking = true
       later(0.6, () => (shaking = false))
       if (++mistakes >= 2) hint = true
-      speak(which(), 0.4)
       reminder.restart()
       return false
     }
@@ -124,17 +98,12 @@
   function finish() {
     reminder.stop()
     drags.cancelAll()
-    later(0.8, () => {
-      if (rings) playSound(pop(7))
-      else playSound(calls[task.animal])
-      speak(rings ? '哇，叠得好高呀！' : `排得真整齐！一个比一个${shrinking ? '小' : '大'}！`, rings ? 0.3 : 0.9)
-    })
-    if (index < round.length - 1) later(4, () => start(index + 1))
+    later(0.8, () => playSound(rings ? pop(7) : calls[task.animal]))
+    if (index < round.length - 1) later(3, () => start(index + 1))
     else
-      later(4, () => {
+      later(3, () => {
         party = true
         playSound(fanfare)
-        if (!paused) speak('太棒啦！大大小小都分得清！', 1.2)
       })
   }
 
@@ -144,7 +113,7 @@
     mistakes = 0
     hint = false
     playSound(pop(at))
-    if (!paused) ask(0.5)
+    if (!paused) reminder.restart()
   }
 
   function onclick(event: MouseEvent, item: Item) {
@@ -166,7 +135,7 @@
       {#if rings}<b class="pole"></b>{/if}
       {#each task.sizes as size, at (size)}
         <span
-          class={['slot', { filled: at < count, next: at === count }]}
+          class={['slot', { filled: at < count, next: at === count, ghost: !rings && at >= count && (at === 0 || at === items.length - 1) }]}
           style="--at:{at}"
           data-slot={at}
           bind:this={slots[at]}
@@ -206,7 +175,7 @@
 {#if party}
   <Party
     friends={round.map((t) => animals[t.animal])}
-    onpoke={(i) => sayHello(round[i].animal, animals[round[i].animal].name)}
+    onpoke={(i) => sayHello(round[i].animal)}
     {level}
     {...ending}
   />
@@ -288,6 +257,12 @@
   .slot.filled > :global(*) {
     visibility: visible;
     transition: visibility 0s 0.2s;
+  }
+
+  /* 排队时，头尾两个位置先露出影子，一看就知道从小到大还是从大到小 */
+  .slot.ghost > :global(*) {
+    visibility: visible;
+    filter: brightness(0) opacity(0.22);
   }
 
   .line .stage {

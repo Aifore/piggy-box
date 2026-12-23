@@ -16,7 +16,7 @@ export function createTimers() {
 
 /**
  * 孩子停下来一会儿没动手时提醒。每次有动作就调用 restart。
- * remind 收到的是连续第几次提醒（从 0 开始），可以决定还要不要出声。
+ * remind 收到的是连续第几次提醒（从 0 开始），可以越提醒越明显。
  */
 export function createReminder(
   later: ReturnType<typeof createTimers>,

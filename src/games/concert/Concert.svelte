@@ -1,8 +1,7 @@
 <script lang="ts">
-  import { onMount } from 'svelte'
   import { animals } from '../../art/animals'
   import { instrumentArt } from '../../art/instruments'
-  import { audioClock, playSound, speak } from '../../lib/audio'
+  import { audioClock, playSound } from '../../lib/audio'
   import { bass, fanfare, instruments, pop, shaker } from '../../lib/synth'
   import { createTimers } from '../../lib/timers.svelte'
   import Party from '../../shell/Party.svelte'
@@ -32,10 +31,6 @@
   const wanted = $derived(song && position < song.notes.length ? song.notes[position] : null)
   const later = createTimers()
 
-  onMount(() => invite(1.4))
-
-  const invite = (delay: number) => speak(`点亮起来的小动物，一起弹${songs[level].name}！`, delay)
-
   function play(index: number) {
     if (paused || party) return
     const player = band[index]
@@ -56,7 +51,6 @@
         later(1.3, () => {
           party = true
           playSound(fanfare)
-          if (!paused) speak(`你会弹${songs[level].name}啦！`, 1.2)
         })
       }
     }
@@ -67,8 +61,6 @@
     playSound(pop(5))
     singing = !singing
     position = 0
-    if (singing) invite(0.2)
-    else speak('想怎么弹就怎么弹！', 0.2)
   }
 
   function toggleBeat() {
@@ -151,7 +143,7 @@
         <path d="M20 17 9 5M29 18 41 7" fill="none" stroke="#7a4a2b" stroke-width="4" stroke-linecap="round" />
       </svg>
     </button>
-    <button class="tool" aria-pressed={singing} aria-label="跟着弹一首歌" onclick={toggleSong}>
+    <button class="tool" aria-pressed={singing} aria-label="跟着弹{songs[level].name}" onclick={toggleSong}>
       <svg viewBox="0 0 48 48">
         <path
           d="m24 6 5.500 11.500 12.500 1.700-9 8.800 2.200 12.500L24 34.500 12.800 40.500 15 28l-9-8.800 12.500-1.700Z"

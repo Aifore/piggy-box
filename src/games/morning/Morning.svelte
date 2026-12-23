@@ -3,7 +3,7 @@
   import BigPig from '../../art/BigPig.svelte'
   import brush from '../../art/things/brush.svg'
   import sponge from '../../art/things/sponge.svg'
-  import { playSound, speak } from '../../lib/audio'
+  import { playSound } from '../../lib/audio'
   import { fanfare, pop } from '../../lib/synth'
   import Party from '../../shell/Party.svelte'
   import type { GameProps } from '../types'
@@ -51,7 +51,6 @@
     scene = next
     if (next === 'party') {
       playSound(fanfare)
-      if (!paused) speak('小猪准备好啦！谢谢你！', 1.2)
     } else playSound(pop(4))
   }
 </script>
@@ -66,8 +65,7 @@
     tool={brush}
     toolSize={150}
     tip={{ x: 0.2, y: 0.6 }}
-    prompt="小猪起床啦，帮它刷刷牙吧！"
-    praise="牙齿白白的，真干净！"
+    label="给小猪刷牙"
     ondone={() => go('wash')}
   >
     {#snippet children(done)}
@@ -108,8 +106,7 @@
     color="#8a5f3c"
     tool={sponge}
     toolSize={84}
-    prompt="小猪身上有泥巴，帮它洗一洗吧！"
-    praise="洗得香喷喷的！"
+    label="给小猪洗澡"
     ondone={() => go('dress')}
   >
     {#snippet children(done)}<BigPig mood={done ? 'yay' : 'idle'} />{/snippet}
@@ -117,5 +114,5 @@
 {:else if scene === 'dress'}
   <Dress {paused} hue={level * 60} {outfit} ondone={() => go('party')} />
 {:else}
-  <Party friends={guests} onpoke={(i) => speak(guests[i].name)} {level} {...ending} />
+  <Party friends={guests} onpoke={(i) => playSound(pop(i + 2))} {level} {...ending} />
 {/if}

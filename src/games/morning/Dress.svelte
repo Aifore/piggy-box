@@ -2,11 +2,11 @@
   import { untrack } from 'svelte'
   import BigPig, { type Mood } from '../../art/BigPig.svelte'
   import { foods, type FoodId } from '../../art/foods'
-  import { playSound, speak } from '../../lib/audio'
+  import { playSound } from '../../lib/audio'
   import { atRest, centerOf, Drags, flyTo, type DragItem } from '../../lib/drags'
   import { bloop, calls, hum, pop } from '../../lib/synth'
   import { createReminder, createTimers, whileAwake } from '../../lib/timers.svelte'
-  import { wardrobe, weathers, whyNot, type ClothesId, type Outfit } from './wardrobe'
+  import { suits, wardrobe, type ClothesId, type Outfit } from './wardrobe'
 
   let {
     paused,
@@ -29,6 +29,7 @@
   let items = $state<Item[]>(rack.map((id) => ({ id, ...atRest() })))
   let mood = $state<Mood>('idle')
   let hint = $state<Item['id'] | null>(null)
+  let mistakes = 0
   let pig: HTMLElement
 
   const isClothes = (id: Item['id']): id is ClothesId => id in wardrobe
@@ -38,21 +39,14 @@
   const about = (id: Item['id']) => (isClothes(id) ? wardrobe[id] : foods[id])
 
   const later = createTimers()
-  const reminder = createReminder(later, (count) => {
-    if (!next) return
-    hint = next
-    if (count < 2) speak(call(next))
+  const reminder = createReminder(later, () => {
+    if (next) hint = next
   })
-
-  const call = (id: ClothesId) => `帮小猪${wardrobe[id].verb}${wardrobe[id].name}吧！`
 
   whileAwake(
     () => paused,
-    (first) => {
-      if (done) return
-      const opening = weather ? `${weathers[weather].tell}该穿什么出门呢？` : '洗干净啦，来穿衣服吧！'
-      speak(inOrder && next ? `听好哦，先${call(next)}` : opening, first ? 0.6 : 0.5)
-      reminder.restart()
+    () => {
+      if (!done) reminder.restart()
     },
     () => {
       reminder.stop()
@@ -89,30 +83,21 @@
       wear(item, element)
       return true
     },
-    tap: (item) => speak(about(item.id).name),
   })
 
   function wear(item: Item, element: HTMLElement) {
-    if (!isClothes(item.id)) {
+    // 食物不能穿，天气不对、还没轮到的也先不穿
+    if (!isClothes(item.id) || !suits(weather, item.id) || (inOrder && item.id !== next)) {
       item.state = 'ready'
       item.x = item.y = 0
       item.hops++
       feel('no', 0.8)
       playSound(hum)
-      speak(`哈哈，${foods[item.id].name}不能穿在身上呀！`, 0.4)
-      return
-    }
-    const reason = whyNot(weather, item.id) ?? (inOrder && next && item.id !== next ? `先${call(next)}` : null)
-    if (reason) {
-      item.state = 'ready'
-      item.x = item.y = 0
-      item.hops++
-      feel('no', 0.8)
-      playSound(hum)
-      speak(reason, 0.4)
+      if (++mistakes >= 2 && next) hint = next
       reminder.restart()
       return
     }
+    mistakes = 0
     // 飞到它在身上的位置
     const box = pig.getBoundingClientRect()
     const place = wardrobe[item.id]
@@ -122,7 +107,6 @@
     })
     item.state = 'done'
     playSound(pop(worn.length * 2))
-    speak(inOrder && next ? `好，再${call(next)}` : `${place.verb}${place.name}啦！`, 0.2)
     if (!done) {
       reminder.restart()
       return
@@ -132,9 +116,8 @@
     later(1.3, () => {
       feel('yay', 1.8)
       playSound(calls.pig)
-      speak('真好看！出门玩啦！', 0.6)
     })
-    later(4.2, ondone)
+    later(3.4, ondone)
   }
 </script>
 
@@ -166,7 +149,22 @@
   </div>
 {/if}
 
-<div class="dress">
+{#if inOrder}
+  <!-- 从左到右，一件一件穿 -->
+  <div class="turns" role="img" aria-label="按顺序穿：{needed.map((id) => wardrobe[id].name).join('、')}">
+    {#each needed as id (id)}
+      <img
+        class={{ worn: worn.includes(id), next: id === next }}
+        src={wardrobe[id].image}
+        alt=""
+        draggable="false"
+        style="filter: hue-rotate({hue}deg)"
+      />
+    {/each}
+  </div>
+{/if}
+
+<div class={['dress', { ordered: inOrder }]}>
   <div class="pig" bind:this={pig} data-worn={worn.length}>
     <BigPig {mood}>
       {#snippet clothes()}
@@ -247,6 +245,36 @@
     animation-duration: 5s;
   }
 
+  .turns {
+    position: absolute;
+    top: calc(var(--safe-top) + 10px);
+    right: calc(var(--safe-right) + 12px);
+    display: flex;
+    gap: min(2vw, 14px);
+    padding: 8px 14px;
+    border-radius: 99px;
+    background: #fff;
+    border: 5px solid #ffd76b;
+  }
+
+  .turns img {
+    width: clamp(40px, 7.5vmin, 76px);
+    aspect-ratio: 1;
+    object-fit: contain;
+    opacity: 0.45;
+    transition: opacity 0.3s;
+  }
+
+  .turns .worn {
+    animation: none;
+    opacity: 0.15;
+  }
+
+  .turns .next {
+    opacity: 1;
+    animation: beckon 0.9s ease-in-out infinite;
+  }
+
   .dress {
     --item: min(27vw, 14.5vh, 170px);
     position: absolute;
@@ -258,6 +286,11 @@
     padding: calc(var(--safe-top) + 60px) calc(var(--safe-right) + 12px) calc(var(--safe-bottom) + 14px)
       calc(var(--safe-left) + 12px);
     touch-action: none;
+  }
+
+  /* 给上面的顺序卡片让出位置，戴上帽子也不会碰到 */
+  .ordered {
+    padding-top: calc(var(--safe-top) + 78px + 7vh);
   }
 
   .pig {
@@ -345,6 +378,10 @@
 
     .rack {
       flex: none;
+    }
+
+    .ordered .rack {
+      align-self: flex-end;
     }
   }
 

@@ -7,7 +7,6 @@ import { shuffle } from '../../lib/shuffle'
 import { clothesIds, wardrobe } from '../morning/wardrobe'
 
 export interface Box {
-  /** “苹果要放进”后面接的话 */
   name: string
   paint: string
   /** 贴在箱子上的画；按颜色、大小分时不用 */
@@ -24,7 +23,6 @@ export interface Toy {
 }
 
 export interface Board {
-  ask: string
   boxes: Box[]
   toys: Toy[]
 }
@@ -46,7 +44,6 @@ function byKind(boxes: number, each: number, random: () => number): Board {
     .slice(0, boxes)
     .map((kind) => ({ ...kind, all: shuffle(kind.all, random) }))
   return {
-    ask: '玩具乱糟糟的，帮小猪放回箱子里吧！',
     // 箱子上贴的画不和要收的重复
     boxes: chosen.map(({ name, paint, all }) => ({ name, paint, label: all[each].image })),
     toys: flat(
@@ -59,7 +56,6 @@ function byKind(boxes: number, each: number, random: () => number): Board {
 function byColor(boxes: number, each: number, random: () => number): Board {
   const chosen = shuffle(paintIds, random).slice(0, boxes)
   return {
-    ask: '红的跟红的放一起，把玩具放进一样颜色的箱子吧！'.replaceAll('红', paints[chosen[0]].name[0]),
     boxes: chosen.map((id) => ({ name: `${paints[id].name}的箱子`, paint: paints[id].paint })),
     toys: flat(
       chosen.map((id, box) =>
@@ -75,7 +71,6 @@ function byColor(boxes: number, each: number, random: () => number): Board {
 function bySize(each: number, random: () => number): Board {
   const chosen = shuffle([...kinds[0].all, ...kinds[1].all], random).slice(0, each)
   return {
-    ask: '大的放进大箱子，小的放进小箱子！',
     boxes: [
       { name: '大箱子', paint: '#b79bff' },
       { name: '小箱子', paint: '#ffc95c', small: true },
@@ -98,7 +93,6 @@ function byBoth(each: number, random: () => number): Board {
     { id, size: '小', small: true },
   ])
   return {
-    ask: '看看颜色，再看看大小，放进一样的箱子吧！',
     boxes: groups.map(({ id, size, small }) => ({
       name: `${paints[id].name}的${size}箱子`,
       paint: paints[id].paint,

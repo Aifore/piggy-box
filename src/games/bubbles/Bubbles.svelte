@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import { animals, type AnimalId } from '../../art/animals'
-  import { playSound, speak } from '../../lib/audio'
+  import { playSound } from '../../lib/audio'
   import { bloop, calls, fanfare, pop } from '../../lib/synth'
   import Party from '../../shell/Party.svelte'
   import type { GameProps } from '../types'
@@ -25,7 +25,6 @@
     const painter = new Painter(canvas)
     world = new World(canvas.clientWidth, canvas.clientHeight, plan)
     wanted = world.wanted
-    speak('戳泡泡，把上面的小动物都找出来！', 1.3)
 
     const fit = () => {
       const { clientWidth: width, clientHeight: height } = canvas
@@ -60,14 +59,12 @@
     const { animal } = result.bubble
     if (!animal) return
     playSound(calls[animal], 0.08)
-    speak(animals[animal].name, 0.9)
     if (!result.isNew) return
     found[animal] = world.found.get(animal)
     if (world.complete) {
       partyTimer = setTimeout(() => {
         party = true
         playSound(fanfare)
-        if (!paused) speak('太棒啦！小动物都找到啦！', 1.2)
       }, 1800)
     }
   }

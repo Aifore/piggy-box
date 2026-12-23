@@ -2,7 +2,7 @@
   import { untrack } from 'svelte'
   import { animals } from '../../art/animals'
   import { things } from '../../art/things'
-  import { playSound, sayHello, speak } from '../../lib/audio'
+  import { playSound, sayHello } from '../../lib/audio'
   import { atRest, centerOf, Drags, type DragItem } from '../../lib/drags'
   import { bloop, chug, fanfare, hum, pop, whistle } from '../../lib/synth'
   import { createReminder, createTimers, whileAwake } from '../../lib/timers.svelte'
@@ -48,26 +48,18 @@
   const reminder = createReminder(later, (count) => {
     if (!answer || choices.some((c) => c.state === 'held')) return
     hint = count > 0
-    if (count < 3) read()
   })
 
   whileAwake(
     () => paused,
-    (first) => {
-      if (party || !answer) return
-      speak('空车厢里该装什么呀？', first ? 1.4 : 0.5)
-      reminder.restart()
+    () => {
+      if (!party && answer) reminder.restart()
     },
     () => {
       reminder.stop()
       drags.cancelAll()
     },
   )
-
-  /** 从车头念到空车厢，听着听着规律就出来了 */
-  function read(delay = 0) {
-    speak(`${train.wagons.slice(0, gap).map(loadName).join('，')}，后面是谁呀？`, delay)
-  }
 
   const drags = new Drags<Choice>({
     grab() {
@@ -92,7 +84,6 @@
       shaking = true
       later(0.6, () => (shaking = false))
       if (++mistakes >= 2) hint = true
-      read(0.4)
       reminder.restart()
       return
     }
@@ -101,7 +92,7 @@
     hint = false
     choices = choices.map((c) => (c === choice ? { ...c, ...atRest(), copy: c.copy + 1 } : c))
     playSound(pop(filled * 2))
-    sayHello(choice.load.thing, loadName(choice.load))
+    sayHello(choice.load.thing)
     if (answer) reminder.restart()
     else depart()
   }
@@ -109,20 +100,16 @@
   function depart() {
     reminder.stop()
     drags.cancelAll()
-    later(1.6, () => {
-      playSound(whistle)
-      speak('坐好啦，火车出发！', 1.2)
-    })
-    later(3, () => {
+    later(1, () => playSound(whistle))
+    later(1.8, () => {
       leaving = true
       playSound(chug)
     })
-    if (index < round.length - 1) later(5, () => arrive(index + 1))
+    if (index < round.length - 1) later(3.8, () => arrive(index + 1))
     else
-      later(5, () => {
+      later(3.8, () => {
         party = true
         playSound(fanfare)
-        if (!paused) speak('太棒啦！小火车都装满啦！', 1.2)
       })
   }
 
@@ -134,9 +121,7 @@
     hint = false
     choices = lay(at)
     playSound(chug)
-    if (paused) return
-    speak('又来了一列火车，空车厢里该装什么呀？', 1.2)
-    reminder.restart()
+    if (!paused) reminder.restart()
   }
 </script>
 
@@ -213,7 +198,7 @@
 {#if party}
   <Party
     friends={guests.map((id) => things[id])}
-    onpoke={(i) => sayHello(guests[i], things[guests[i]].name)}
+    onpoke={(i) => sayHello(guests[i], pop(i + 2))}
     {level}
     {...ending}
   />

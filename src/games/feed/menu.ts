@@ -73,12 +73,10 @@ function course(wish: Wish, size: number, random: () => number): Course {
   return { wish, table: shuffle([...wanted, ...others], random) }
 }
 
-/** 数数时念“二”，说数量时念“两” */
-const counting = ['', '一', '二', '三', '四', '五']
-const amount = (count: number) => (count === 2 ? '两' : counting[count])
+const amounts = ['', '一', '两', '三', '四', '五']
 
 const thing = (food: FoodId, count: number) =>
-  `${amount(count)}${foods[food].measure}${foods[food].name}`
+  `${amounts[count]}${foods[food].measure}${foods[food].name}`
 
 /** 气泡里从左到右画什么；got 是吃到了的 */
 export function slotsOf(wish: Wish, fed: readonly FoodId[]): { food: FoodId | null; got: boolean }[] {
@@ -96,32 +94,12 @@ export function slotsOf(wish: Wish, fed: readonly FoodId[]): { food: FoodId | nu
 const both = (parts: readonly { food: FoodId; count: number }[]) =>
   parts.map(({ food, count }) => thing(food, count)).join('和')
 
+/** 小猪想吃什么，读屏软件会念 */
 export function askFor(wish: Wish): string {
   if (wish.kind === 'pair') return `小猪想吃${both(wish.parts)}！`
   if (wish.kind === 'food') return `小猪想吃${thing(wish.food, wish.count)}！`
   const color = colors[wish.color].name
-  return wish.count === 1 ? `小猪想吃${color}的！` : `小猪想吃${amount(wish.count)}个${color}的！`
+  return wish.count === 1 ? `小猪想吃${color}的！` : `小猪想吃${amounts[wish.count]}个${color}的！`
 }
 
 export const describe = (food: FoodId) => `${colors[foods[food].color].name}的${foods[food].name}`
-
-/** 喂对了说什么；eaten 是这一道已经吃了几个 */
-export function praise(wish: Wish, food: FoodId, eaten: number): string {
-  const done = eaten === wish.count
-  if (wish.kind === 'pair') return done ? `${both(wish.parts)}，真好吃！` : `${foods[food].name}！`
-  if (wish.kind === 'food')
-    return done ? `${counting[eaten]}！${thing(food, eaten)}，真好吃！` : `${counting[eaten]}！`
-  return done ? `${describe(food)}，真好吃！` : `${describe(food)}！`
-}
-
-/** 喂错了只说清楚是什么、想要什么，不说“错” */
-export function redirect(wish: Wish, food: FoodId): string {
-  if (wish.kind === 'pair')
-    return wish.parts.some((part) => part.food === food)
-      ? `${foods[food].name}吃够啦，还想吃别的。`
-      : `这是${foods[food].name}，小猪想吃${wish.parts.map((part) => foods[part.food].name).join('和')}。`
-  const wanted = wish.kind === 'color' ? `${colors[wish.color].name}的` : foods[wish.food].name
-  return wish.kind === 'color'
-    ? `这是${describe(food)}，小猪想吃${wanted}。`
-    : `这是${foods[food].name}，小猪想吃${wanted}。`
-}
