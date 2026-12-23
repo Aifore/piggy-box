@@ -1,41 +1,38 @@
 <script lang="ts">
-  import { foodIds, foods, type FoodId } from '../../art/foods'
-  import { playSound, speak, stopSpeaking } from '../../lib/audio'
+  import { untrack } from 'svelte'
+  import { foods, type FoodId } from '../../art/foods'
+  import { playSound, speak } from '../../lib/audio'
   import { atRest, centerOf, Drags, type DragItem } from '../../lib/drags'
-  import { shuffle } from '../../lib/shuffle'
-  import { bloop, fanfare, pop, sprinkle, swoosh, twinkle } from '../../lib/synth'
+  import { bloop, fanfare, hum, pop, sprinkle, swoosh, twinkle } from '../../lib/synth'
   import { createReminder, createTimers, whileAwake } from '../../lib/timers.svelte'
   import Party from '../../shell/Party.svelte'
   import type { GameProps } from '../types'
+  import { makeRound } from './beds'
   import Plant from './Plant.svelte'
 
-  let { paused, onexit }: GameProps = $props()
+  let { paused, level, ...ending }: GameProps = $props()
 
-  /** 种下、浇水、赶走乌云、收菜。grow 是等它长大，不用动手 */
-  type Step = 'sow' | 'water' | 'sun' | 'grow' | 'pick' | 'party'
+  /** 种下、浇水、赶走乌云、赶走毛毛虫、收菜。grow 是等它长大，不用动手 */
+  type Step = 'sow' | 'water' | 'sun' | 'bugs' | 'grow' | 'pick' | 'party'
 
-  interface Plot {
-    food: FoodId | null
-    stage: number
-    /** 浇了多少水，到 1 就发芽 */
-    water: number
-  }
   interface Tool extends DragItem {
     food: FoodId | null
   }
 
+  const round = untrack(() => makeRound(level))
+  const signs = round.plots.some((plot) => plot.sign)
   const asks: Partial<Record<Step, string>> = {
-    sow: '种子撒进土里吧！想种什么呀？',
+    sow: signs ? '看看小牌子，上面画着什么，就种什么！' : '种子撒进土里吧！想种什么呀？',
     water: '小种子渴啦，给它浇浇水吧！',
     sun: '乌云挡住太阳啦，点一点，把乌云赶走！',
+    bugs: '毛毛虫来吃叶子啦，点一点，请它们回家！',
     pick: '长好啦，把它们摘下来吧！',
   }
   const counts = ['一', '二', '三', '四', '五', '六']
 
-  let times = $state(0)
   let step = $state<Step>('sow')
-  let plots = $state<Plot[]>(dig(0))
-  let packets = $state<Tool[]>(offer([]))
+  let plots = $state(round.plots)
+  let packets = $state<Tool[]>(round.seeds.map((food) => ({ food, ...atRest() })))
   let can = $state<Tool>({ food: null, ...atRest() })
   /** 浇水壶下面是哪块地 */
   let pouring = $state<number | null>(null)
@@ -47,16 +44,9 @@
   const plotElements: HTMLElement[] = $state([])
   let hand = { x: 0, y: 0 }
 
-  function dig(times: number): Plot[] {
-    return Array.from({ length: Math.min(3 + times, 6) }, () => ({ food: null, stage: 0, water: 0 }))
-  }
-
-  /** 每次换三种不一样的种子 */
-  function offer(avoid: readonly (FoodId | null)[]): Tool[] {
-    return shuffle(foodIds.filter((id) => !avoid.includes(id)))
-      .slice(0, 3)
-      .map((food) => ({ food, ...atRest() }))
-  }
+  /** 这种种子能种的下一块地 */
+  const nextFor = (food: FoodId) =>
+    plots.findIndex((plot) => plot.stage === 0 && (plot.sign === null || plot.sign === food))
 
   const later = createTimers()
   const reminder = createReminder(later, (count) => {
@@ -120,11 +110,32 @@
       if (plot !== null) sow(plot, packet.food!)
       return false
     },
-    tap: (packet) => sow(plots.findIndex((plot) => plot.stage === 0), packet.food!),
+    tap: (packet) => plant(packet.food!),
   })
+
+  /** 只点了种子，没说种哪里 */
+  function plant(food: FoodId) {
+    const at = nextFor(food)
+    if (at >= 0) sow(at, food)
+    else if (step === 'sow') refuse(food)
+  }
+
+  function refuse(food: FoodId) {
+    playSound(hum)
+    const next = plots.find((plot) => plot.stage === 0)
+    if (next?.sign) speak(`这是${foods[food].name}，牌子上画的是${foods[next.sign].name}！`, 0.3)
+    acted()
+  }
 
   function sow(at: number, food: FoodId) {
     if (step !== 'sow' || !plots[at] || plots[at].stage !== 0) return
+    const { sign } = plots[at]
+    if (sign && sign !== food) {
+      playSound(hum)
+      speak(`这块地要种${foods[sign].name}！`, 0.3)
+      acted()
+      return
+    }
     plots[at].food = food
     plots[at].stage = 1
     const planted = plots.filter((plot) => plot.stage === 1).length
@@ -200,12 +211,35 @@
         plot.stage = 3
         playSound(twinkle(i / plots.length))
       })
-      later(3.4 + i * 0.25, () => {
+    })
+    if (plots.some((plot) => plot.bug)) later(2.4 + plots.length * 0.25, () => enter('bugs', 0.2))
+    else later(3.4, ripen)
+  }
+
+  function ripen() {
+    plots.forEach((plot, i) =>
+      later(i * 0.25, () => {
         plot.stage = 4
         playSound(pop(i + 2))
-      })
-    })
-    later(3.9 + plots.length * 0.25, () => enter('pick', 0))
+      }),
+    )
+    later(0.5 + plots.length * 0.25, () => enter('pick', 0))
+  }
+
+  function chase(at: number) {
+    const plot = plots[at]
+    if (step !== 'bugs' || !plot.bug) return
+    plot.bug = false
+    playSound(swoosh)
+    playSound(pop(plots.filter((plot) => !plot.bug).length), 0.1)
+    acted()
+    if (plots.some((plot) => plot.bug)) {
+      speak('毛毛虫再见！')
+      return
+    }
+    enter('grow')
+    speak('毛毛虫都回家啦！')
+    later(1.6, ripen)
   }
 
   function pick(at: number) {
@@ -229,26 +263,16 @@
   /** 直接点地里也可以 */
   function touch(at: number) {
     if (paused) return
-    if (step === 'sow') sow(at, packets[Math.floor(Math.random() * packets.length)].food!)
+    if (step === 'sow') sow(at, plots[at].sign ?? packets[Math.floor(Math.random() * packets.length)].food!)
+    else if (step === 'bugs') chase(at)
     else if (step === 'water') splash(at, 0.5)
     else if (step === 'pick') pick(at)
-  }
-
-  function again() {
-    stopSpeaking()
-    times++
-    packets = offer(packets.map((packet) => packet.food))
-    plots = dig(times)
-    can = { food: null, ...atRest() }
-    clouds = [true, true, true]
-    basket = []
-    enter('sow')
   }
 </script>
 
 <div class={['game', step]} style="--n:{plots.length};--columns:{plots.length === 4 ? 2 : 3}">
   <div class="sky">
-    <svg class={['sunny', { out: step === 'grow' || step === 'pick' }]} viewBox="0 0 200 200" aria-hidden="true">
+    <svg class={['sunny', { out: step === 'grow' || step === 'bugs' || step === 'pick' }]} viewBox="0 0 200 200" aria-hidden="true">
       <g class="rays" stroke="#ffc53d" stroke-width="13" stroke-linecap="round">
         {#each { length: 8 }, i}
           <path d="M100 26V8" transform="rotate({i * 45} 100 100)" />
@@ -260,7 +284,7 @@
       <path d="M82 114q18 18 36 0" fill="none" stroke="#3b2b33" stroke-width="6" stroke-linecap="round" />
     </svg>
     {#if step === 'sun' || step === 'grow'}
-      {#each clouds as here, i (`${times}-${i}`)}
+      {#each clouds as here, i (i)}
         <button
           class={['cloud', { gone: !here, waiting: step === 'grow' && here, hint: hint && here }]}
           style="--i:{i}"
@@ -280,9 +304,9 @@
   </div>
 
   <div class="field">
-    {#each plots as plot, i (`${times}-${i}`)}
+    {#each plots as plot, i (i)}
       <button
-        class={['plot', { hint: hint && ((step === 'pick' && plot.stage === 4) || (step === 'water' && plot.stage === 1)) }]}
+        class={['plot', { hint: hint && ((step === 'pick' && plot.stage === 4) || (step === 'water' && plot.stage === 1) || (step === 'bugs' && plot.bug)) }]}
         data-stage={plot.stage}
         aria-label={plot.food && plot.stage >= 4 ? foods[plot.food].name : `第 ${i + 1} 块地`}
         bind:this={plotElements[i]}
@@ -290,6 +314,19 @@
         onclick={(event) => event.detail === 0 && touch(i)}
       >
         <Plant food={plot.food} stage={plot.stage} />
+        {#if plot.sign && plot.stage < 2}
+          <span class="sign"><img src={foods[plot.sign].image} alt="" draggable="false" /></span>
+        {/if}
+        {#if plot.bug && step === 'bugs'}
+          <!-- 毛毛虫 -->
+          <svg class="bug" viewBox="0 0 160 90" aria-hidden="true">
+            <g fill="#ffb347"><circle cx="30" cy="62" r="20" /><circle cx="58" cy="50" r="21" /><circle cx="86" cy="58" r="22" /></g>
+            <circle cx="118" cy="46" r="28" fill="#ff8a5c" />
+            <path d="M108 22 100 6M128 22 136 6" stroke="#4a3440" stroke-width="5" stroke-linecap="round" />
+            <g fill="#3b2b33"><circle cx="110" cy="42" r="5" /><circle cx="130" cy="42" r="5" /></g>
+            <path d="M112 56q8 8 16 0" fill="none" stroke="#3b2b33" stroke-width="4" stroke-linecap="round" />
+          </svg>
+        {/if}
         {#if pouring === i}
           <i class="rain"></i>
         {/if}
@@ -310,7 +347,7 @@
           onpointerup={(event) => seeds.up(event)}
           onpointercancel={(event) => seeds.cancel(event.pointerId)}
           onclick={(event) =>
-            event.detail === 0 && !paused && sow(plots.findIndex((plot) => plot.stage === 0), packet.food!)}
+            event.detail === 0 && !paused && plant(packet.food!)}
         >
           <svg viewBox="0 0 160 200">
             <path d="M14 22 28 10 42 22 56 10 70 22 84 10 98 22 112 10 126 22 146 10V184Q146 194 136 194H24Q14 194 14 184Z" fill="#fff6e3" stroke="#e9bd86" stroke-width="6" stroke-linejoin="round" />
@@ -361,8 +398,8 @@
   <Party
     friends={guests.map((id) => foods[id])}
     onpoke={(i) => speak(foods[guests[i]].name)}
-    {onexit}
-    onagain={again}
+    {level}
+    {...ending}
   />
 {/if}
 
@@ -468,6 +505,44 @@
     pointer-events: none;
   }
 
+  .sign {
+    position: absolute;
+    left: 24%;
+    top: 6%;
+    width: 52%;
+    aspect-ratio: 1;
+    padding: 5%;
+    border-radius: 18%;
+    background: #fff6e3;
+    border: 4px solid #c98b56;
+    pointer-events: none;
+  }
+
+  /* 牌子的木棍 */
+  .sign::after {
+    content: '';
+    position: absolute;
+    left: 44%;
+    top: calc(100% + 4px);
+    width: 12%;
+    height: 32%;
+    background: #a8693d;
+  }
+
+  .sign img {
+    display: block;
+    width: 100%;
+  }
+
+  .bug {
+    position: absolute;
+    left: 18%;
+    top: 34%;
+    width: 64%;
+    pointer-events: none;
+    animation: wriggle 0.7s ease-in-out infinite alternate;
+  }
+
   .tools {
     flex: none;
     height: calc(var(--tool) * 1.12);
@@ -556,6 +631,15 @@
 
     .field {
       grid-template-columns: repeat(var(--n), var(--plot));
+    }
+  }
+
+  @keyframes wriggle {
+    from {
+      transform: scaleX(0.9) rotate(-4deg);
+    }
+    to {
+      transform: scaleX(1.06) rotate(4deg);
     }
   }
 

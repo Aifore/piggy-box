@@ -1,8 +1,9 @@
 import { expect, test } from 'vitest'
 import { colorIds, foodIds, foods } from '../../art/foods'
-import { accepts, askFor, makeRound, MAX_TABLE, praise, redirect } from './menu'
+import { LEVELS } from '../../lib/levels.svelte'
+import { accepts, askFor, makeRound, MAX_TABLE, praise, redirect, slotsOf } from './menu'
 
-const rounds = Array.from({ length: 300 }, (_, i) => makeRound(i % 5))
+const rounds = Array.from({ length: 300 }, (_, i) => makeRound(i % LEVELS))
 
 test('每种颜色都有两样食物', () => {
   for (const color of colorIds)
@@ -18,10 +19,10 @@ test('桌上对的食物刚好够，还至少有一个别的可以选', () => {
   }
 })
 
-test('先认颜色再数数，同一局里不重复', () => {
-  for (const round of rounds) {
+test('前三关先认颜色再数数，同一局里不重复', () => {
+  for (const round of rounds.filter((_, i) => i % LEVELS < 3)) {
     expect(round.map((c) => c.wish.kind)).toEqual(['color', 'color', 'color', 'food', 'food'])
-    const wants = round.map(({ wish }) => (wish.kind === 'color' ? wish.color : wish.food + '!'))
+    const wants = round.map(({ wish }) => (wish.kind === 'food' ? wish.food + '!' : askFor(wish)))
     expect(new Set(wants).size).toBe(5)
   }
 })
@@ -31,7 +32,19 @@ test('越玩数得越多，最多到五', () => {
   expect(counts(0)).toEqual([2, 3])
   expect(counts(1)).toEqual([3, 4])
   expect(counts(2)).toEqual([4, 5])
-  expect(counts(9)).toEqual([4, 5])
+})
+
+test('两种食物各要几个：吃够一种就不再要，气泡里分开亮', () => {
+  const wish = { kind: 'pair', parts: [{ food: 'apple', count: 2 }, { food: 'corn', count: 1 }], count: 3 } as const
+  expect(askFor(wish)).toBe('小猪想吃两个苹果和一根玉米！')
+  expect(accepts(wish, 'apple', ['apple'])).toBe(true)
+  expect(accepts(wish, 'apple', ['apple', 'apple'])).toBe(false)
+  expect(accepts(wish, 'corn', ['apple', 'apple'])).toBe(true)
+  expect(slotsOf(wish, ['corn']).map((slot) => slot.got)).toEqual([false, false, true])
+  expect(redirect(wish, 'apple')).toBe('苹果吃够啦，还想吃别的。')
+  expect(praise(wish, 'corn', 3)).toBe('两个苹果和一根玉米，真好吃！')
+  for (const { wish } of rounds.flat())
+    if (wish.kind === 'pair') expect(wish.parts[0].food).not.toBe(wish.parts[1].food)
 })
 
 test('说的话用对“两”和量词', () => {

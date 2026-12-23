@@ -1,7 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte'
   import { things, type ThingId } from '../../art/things'
-  import { playSound, sayHello, speak, stopSpeaking } from '../../lib/audio'
+  import { playSound, sayHello, speak } from '../../lib/audio'
   import { atRest, centerOf, Drags, flyTo, type DragItem } from '../../lib/drags'
   import { bloop, fanfare, hum, pop } from '../../lib/synth'
   import { createTimers } from '../../lib/timers.svelte'
@@ -9,7 +9,7 @@
   import type { GameProps } from '../types'
   import { makeRound } from './boards'
 
-  let { paused, onexit }: GameProps = $props()
+  let { paused, level, ...ending }: GameProps = $props()
 
   interface Piece extends DragItem {
     id: ThingId
@@ -17,8 +17,7 @@
 
   const HINT_AFTER = 8
 
-  let level = $state(0)
-  let round = $state.raw(makeRound(0))
+  const round = untrack(() => makeRound(level))
   let index = $state(0)
   let pieces = $state<Piece[]>(lay(0))
   /** 被放错的影子，摇一摇 */
@@ -147,13 +146,6 @@
     waitForChild()
   }
 
-  function again() {
-    stopSpeaking()
-    round = makeRound(++level)
-    party = false
-    startBoard(0)
-  }
-
   // 键盘操作：选中后按回车，直接飞到影子上
   function onclick(event: MouseEvent, piece: Piece) {
     if (event.detail === 0 && !paused && piece.state === 'ready')
@@ -161,9 +153,12 @@
   }
 </script>
 
-<div class="game" style="--n:{pieces.length};--columns:{pieces.length === 4 ? 2 : Math.min(pieces.length, 3)}">
+<div
+  class={['game', { many: pieces.length > 6 }]}
+  style="--n:{pieces.length};--columns:{pieces.length === 4 ? 2 : pieces.length > 6 ? 4 : Math.min(pieces.length, 3)}"
+>
   <div class="row">
-    {#each board.shadows as id, i (`${level}-${index}-${id}`)}
+    {#each board.shadows as id, i (`${index}-${id}`)}
       <span
         class={['spot', { filled: matched.includes(id), shake: shaking === id, hint: hint === id }]}
         style="--i:{i}"
@@ -176,7 +171,7 @@
   </div>
 
   <div class="row tray">
-    {#each pieces as piece, i (`${level}-${index}-${piece.id}`)}
+    {#each pieces as piece, i (`${index}-${piece.id}`)}
       <button
         class={['piece', piece.state, { hint: hint === piece.id }]}
         style="--x:{piece.x}px;--y:{piece.y}px;--i:{i}"
@@ -201,8 +196,8 @@
   <Party
     friends={guests.map((id) => things[id])}
     onpoke={(i) => sayHello(guests[i], things[guests[i]].name)}
-    {onexit}
-    onagain={again}
+    {level}
+    {...ending}
   />
 {/if}
 
@@ -219,6 +214,11 @@
     padding: calc(var(--safe-top) + 80px) calc(var(--safe-right) + 10px) calc(var(--safe-bottom) + 12px)
       calc(var(--safe-left) + 10px);
     touch-action: none;
+  }
+
+  .many {
+    --size: min(20vw, 15vh, 170px);
+    --gap: min(2vw, 2vh, 20px);
   }
 
   .row {

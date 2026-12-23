@@ -9,27 +9,32 @@
   import type { GameProps } from '../types'
   import { band, pitches, songs } from './band'
 
-  let { paused, onexit }: GameProps = $props()
+  let { paused, level, ...ending }: GameProps = $props()
 
   const BEAT = 60 / 104
   const colors = ['#ffd84a', '#ff8fb1', '#7ddc7a', '#8fd0ff', '#ffb052']
 
   let beating = $state(false)
-  let songIndex = $state(-1)
   let position = $state(0)
-  let singing = $state(false)
+  /** 关掉就是自由弹 */
+  let singing = $state(true)
   let party = $state(false)
   /** 每只动物演奏了几次，用来重放跳动 */
   let plays = $state(band.map(() => 0))
   let flying = $state<{ id: number; player: number; color: string; drift: number }[]>([])
   let nextId = 0
 
-  const song = $derived(singing ? songs[songIndex] : null)
+  /** 上面的小圆点一次最多画这么多，长的歌分几段 */
+  const PART = 14
+  const song = $derived(singing ? songs[level] : null)
+  const part = $derived(Math.floor(position / PART) * PART)
   /** 下一个该弹的音 */
   const wanted = $derived(song && position < song.notes.length ? song.notes[position] : null)
   const later = createTimers()
 
-  onMount(() => speak('点点小动物，开音乐会啦！', 1.4))
+  onMount(() => invite(1.4))
+
+  const invite = (delay: number) => speak(`点亮起来的小动物，一起弹${songs[level].name}！`, delay)
 
   function play(index: number) {
     if (paused || party) return
@@ -51,7 +56,7 @@
         later(1.3, () => {
           party = true
           playSound(fanfare)
-          if (!paused) speak(`你会弹${songs[songIndex].name}啦！`, 1.2)
+          if (!paused) speak(`你会弹${songs[level].name}啦！`, 1.2)
         })
       }
     }
@@ -60,14 +65,10 @@
   function toggleSong() {
     if (paused) return
     playSound(pop(5))
-    if (singing) {
-      singing = false
-      return
-    }
-    songIndex = (songIndex + 1) % songs.length
+    singing = !singing
     position = 0
-    singing = true
-    speak(`点亮起来的小动物，一起弹${songs[songIndex].name}！`, 0.2)
+    if (singing) invite(0.2)
+    else speak('想怎么弹就怎么弹！', 0.2)
   }
 
   function toggleBeat() {
@@ -130,12 +131,6 @@
     const digit = Number(event.key)
     play((digit >= 1 ? digit - 1 : event.key.charCodeAt(0)) % band.length)
   }
-
-  function again() {
-    party = false
-    singing = false
-    toggleSong()
-  }
 </script>
 
 <svelte:window {onkeydown} onpointerup={onup} onpointercancel={onup} />
@@ -144,8 +139,8 @@
   <div class="top">
     <div class="score" aria-hidden="true">
       {#if song}
-        {#each song.notes, i}
-          <i class={{ on: i < position, now: i === position }}></i>
+        {#each song.notes.slice(part, part + PART), i}
+          <i class={{ on: part + i < position, now: part + i === position }}></i>
         {/each}
       {/if}
     </div>
@@ -207,8 +202,8 @@
   <Party
     friends={band.map((player) => animals[player.animal])}
     onpoke={(i) => playSound(instruments[band[i].instrument](pitches[band[i].note]))}
-    {onexit}
-    onagain={again}
+    {level}
+    {...ending}
   />
 {/if}
 

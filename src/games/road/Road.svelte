@@ -1,21 +1,23 @@
 <script lang="ts">
+  import { untrack } from 'svelte'
   import { animals } from '../../art/animals'
   import { paintIds, toyImage } from '../../art/toys'
-  import { playSound, sayHello, speak, stopSpeaking } from '../../lib/audio'
+  import { playSound, sayHello, speak } from '../../lib/audio'
   import { calls, ding, fanfare, honk, hum, pop, twinkle } from '../../lib/synth'
   import { createReminder, createTimers, whileAwake } from '../../lib/timers.svelte'
   import Party from '../../shell/Party.svelte'
   import type { GameProps } from '../types'
-  import { makeRound, places } from './places'
+  import { looks, makeRound, places, type Side } from './places'
 
-  let { paused, onexit }: GameProps = $props()
+  let { paused, level, ...ending }: GameProps = $props()
 
   /**
    * wait：车在开，等一等
+   * press：按一下按钮，灯才会变
    * look：没有灯的路口，看左边、看右边
    * go：可以走了。不会再变红，慢慢来
    */
-  type Step = 'wait' | 'look' | 'go' | 'walk' | 'there'
+  type Step = 'wait' | 'press' | 'look' | 'go' | 'walk' | 'there'
 
   interface Car {
     id: number
@@ -30,12 +32,12 @@
   const PASS = 2.4
   const cars_ = paintIds.map((paint) => toyImage('car', paint))
 
-  let level = $state(0)
-  let round = $state.raw(makeRound(0))
+  const round = untrack(() => makeRound(level))
   let index = $state(0)
   let step = $state<Step>('wait')
   let cars = $state<Car[]>([])
-  let looked = $state({ left: false, right: false })
+  /** 已经看过几次 */
+  let looked = $state(0)
   /** 头往哪边转 */
   let facing = $state<'left' | 'right' | null>(null)
   let refusing = $state(false)
@@ -46,6 +48,14 @@
   const trip = $derived(round[index])
   const animal = $derived(animals[trip.animal])
   const place = $derived(places[trip.place])
+  const order = $derived(looks(trip.kind))
+  /** 有红绿灯的路口 */
+  const lights = $derived(order.length === 0)
+  /** 下一次该看哪边 */
+  const side = $derived<Side | undefined>(order[looked])
+  /** 看过了，而且不用再看 */
+  const seen = (at: Side) => looked > 0 && at !== side
+  const asks = ['过马路前，先看看左边！', '再看看右边！', '最后再看一次左边！']
 
   const later = createTimers()
   const reminder = createReminder(
@@ -59,9 +69,12 @@
 
   function say(delay = 0) {
     if (paused) return
-    if (step === 'look') speak(looked.left ? '再看看右边！' : '过马路前，先看看左边！', delay)
+    if (step === 'look') {
+      if (side) speak(asks[looked], delay)
+    }
+    else if (step === 'press') speak('按一下灯杆上的按钮，绿灯才会亮哦！', delay)
     else if (step === 'go')
-      speak(trip.kind === 'light' ? `绿灯亮啦！点一点${animal.name}，过马路吧！` : `没有车啦！点一点${animal.name}，过马路吧！`, delay)
+      speak(lights ? `绿灯亮啦！点一点${animal.name}，过马路吧！` : `没有车啦！点一点${animal.name}，过马路吧！`, delay)
   }
 
   let running = false
@@ -72,7 +85,7 @@
       if (!running) {
         running = true
         begin(first ? 1.3 : 0.5)
-      } else if (step === 'look' || step === 'go') {
+      } else if (step === 'look' || step === 'press' || step === 'go') {
         say(0.5)
         reminder.restart()
       }
@@ -87,27 +100,41 @@
 
   function begin(delay: number) {
     step = 'wait'
-    looked = { left: false, right: false }
+    looked = 0
     facing = null
     hint = false
     speak(
-      trip.kind === 'light'
+      lights
         ? `${animal.name}要去${place.name}。红灯停，我们等一等！`
         : `${animal.name}要去${place.name}。这里没有红绿灯，要小心哦！`,
       delay,
     )
     for (let at = 0, lane: 0 | 1 = 0; at <= FLOW; at += 1, lane = lane ? 0 : 1) later(at, () => launch(lane, 'pass'))
-    if (trip.kind === 'light') {
-      // 车都停在斑马线外面，绿灯才亮
-      later(FLOW + PASS - 0.6, () => {
-        launch(0, 'stop')
-        launch(1, 'stop')
-      })
-      later(FLOW + PASS + 1.2, () => ready('go'))
-    } else later(FLOW + PASS, () => ready('look'))
+    if (trip.kind === 'light') halt(FLOW + PASS - 0.6)
+    else if (trip.kind === 'button') later(2.6 + delay, () => ready('press'))
+    else later(FLOW + PASS, () => ready('look'))
   }
 
-  function ready(next: 'look' | 'go') {
+  /** 车都停在斑马线外面，绿灯才亮 */
+  function halt(delay: number) {
+    later(delay, () => {
+      launch(0, 'stop')
+      launch(1, 'stop')
+    })
+    later(delay + 1.8, () => ready('go'))
+  }
+
+  function press() {
+    if (paused || step !== 'press') return
+    step = 'wait'
+    hint = false
+    reminder.stop()
+    playSound(pop(4))
+    speak('按好啦，等绿灯亮！')
+    halt(PASS)
+  }
+
+  function ready(next: 'press' | 'look' | 'go') {
     step = next
     hint = false
     if (next === 'go') playSound(ding)
@@ -115,27 +142,27 @@
     if (!paused) reminder.restart()
   }
 
-  function look(side: 'left' | 'right') {
-    if (paused || step !== 'look' || looked[side]) return
-    // 先左后右
-    if (side === 'right' && !looked.left) {
+  function look(at: Side) {
+    // 看完最后一边，等着绿灯的那一小会儿
+    if (paused || step !== 'look' || !side) return
+    if (at !== side) {
       playSound(hum)
       hint = true
       say(0.3)
       reminder.restart()
       return
     }
-    looked[side] = true
-    facing = side
+    looked++
+    const turn = looked
+    facing = at
     hint = false
-    playSound(pop(side === 'left' ? 2 : 4))
+    playSound(pop(turn * 2))
     reminder.restart()
-    if (side === 'left') {
-      speak('左边没有车！')
-      later(1.6, () => step === 'look' && !looked.right && say())
+    speak(turn === 1 ? '左边没有车！' : turn === 2 ? '右边也没有车！' : '左边还是没有车！')
+    if (turn < order.length) {
+      later(1.6, () => step === 'look' && looked === turn && say())
       return
     }
-    speak('右边也没有车！')
     later(1.5, () => {
       facing = null
       ready('go')
@@ -144,16 +171,16 @@
 
   function walk() {
     if (paused || party) return
-    if (step === 'wait' || step === 'look') {
+    if (step === 'wait' || step === 'press' || step === 'look') {
       refusing = true
       later(0.6, () => (refusing = false))
-      if (step === 'look') {
+      if (step !== 'wait') {
         playSound(hum)
         hint = true
         say(0.3)
       } else {
         playSound(honk)
-        speak(trip.kind === 'light' ? '红灯停，绿灯行，再等一等！' : '有车开过来，再等一等！', 0.4)
+        speak(lights ? '红灯停，绿灯行，再等一等！' : '有车开过来，再等一等！', 0.4)
       }
       return
     }
@@ -185,18 +212,10 @@
         if (!paused) speak('太棒啦！你会过马路啦！真的过马路，要牵好大人的手哦！', 1.2)
       })
   }
-
-  function again() {
-    stopSpeaking()
-    round = makeRound(++level)
-    index = 0
-    party = false
-    begin(0.4)
-  }
 </script>
 
 <div class="game" data-step={step} data-kind={trip.kind}>
-  {#key `${level}-${index}`}
+  {#key index}
     <img class="place" src={place.image} alt={place.name} draggable="false" />
   {/key}
 
@@ -215,7 +234,7 @@
     {/each}
   </div>
 
-  {#if trip.kind === 'light'}
+  {#if lights}
     <svg class="light" viewBox="0 0 120 260" aria-hidden="true">
       <rect x="52" y="170" width="16" height="90" fill="#6d7686" />
       <rect x="14" y="4" width="92" height="172" rx="30" fill="#3f4756" />
@@ -223,14 +242,28 @@
         <circle cx="60" cy="50" r="36" fill="#ff4d4d" />
         <g fill="#fff"><circle cx="60" cy="33" r="7" /><path d="M50 43h20v19h-5v14H55V62h-5Z" /></g>
       </g>
-      <g class={{ off: step === 'wait' }}>
+      <g class={{ off: step === 'wait' || step === 'press' }}>
         <circle cx="60" cy="130" r="36" fill="#42cf68" />
         <g fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><circle cx="62" cy="112" r="4" fill="#fff" /><path d="M61 122v14l-10 15M61 136l12 14M47 134l14-10 12 9" /></g>
       </g>
     </svg>
   {/if}
 
-  {#key `${level}-${index}`}
+  {#if trip.kind === 'button'}
+    <button
+      class={['press', { on: step === 'press' }]}
+      aria-label="过街按钮"
+      onpointerdown={press}
+      onclick={(event) => event.detail === 0 && press()}
+    >
+      <svg viewBox="0 0 100 100">
+        <rect x="6" y="6" width="88" height="88" rx="22" fill="#ffd033" stroke="#fff" stroke-width="6" />
+        <circle cx="50" cy="50" r="29" fill="#a83232" /><circle class="cap" cx="50" cy="45" r="27" fill="#ff5a4d" />
+      </svg>
+    </button>
+  {/if}
+
+  {#key index}
     <button
       class={['walker', step, facing && `turn-${facing}`, { refusing, hint: hint && step === 'go', ready: step === 'go' }]}
       aria-label="{animal.name}过马路"
@@ -242,19 +275,19 @@
   {/key}
 
   {#if step === 'look'}
-    {#each ['left', 'right'] as const as side (side)}
+    {#each ['left', 'right'] as const as at (at)}
       <button
-        class={['arrow', `to-${side}`, { seen: looked[side], next: !looked[side] && (side === 'left' || looked.left) }]}
-        aria-label={side === 'left' ? '看左边' : '看右边'}
-        onclick={() => look(side)}
+        class={['arrow', `to-${at}`, { seen: seen(at), next: at === side }]}
+        aria-label={at === 'left' ? '看左边' : '看右边'}
+        onclick={() => look(at)}
       >
         <svg viewBox="0 0 120 100">
-          <path d={side === 'left' ? 'M44 8 6 50 44 92V68H114V32H44Z' : 'M76 8 114 50 76 92V68H6V32H76Z'} />
-          {#if looked[side]}
+          <path d={at === 'left' ? 'M44 8 6 50 44 92V68H114V32H44Z' : 'M76 8 114 50 76 92V68H6V32H76Z'} />
+          {#if seen(at)}
             <path class="tick" d="M44 50 56 62 80 38" />
           {:else}
             <g fill="#fff"><circle cx="50" cy="50" r="13" /><circle cx="80" cy="50" r="13" /></g>
-            <g fill="#3b2b33"><circle cx={side === 'left' ? 45 : 55} cy="50" r="6" /><circle cx={side === 'left' ? 75 : 85} cy="50" r="6" /></g>
+            <g fill="#3b2b33"><circle cx={at === 'left' ? 45 : 55} cy="50" r="6" /><circle cx={at === 'left' ? 75 : 85} cy="50" r="6" /></g>
           {/if}
         </svg>
       </button>
@@ -266,8 +299,8 @@
   <Party
     friends={round.map((t) => animals[t.animal])}
     onpoke={(i) => sayHello(round[i].animal, animals[round[i].animal].name)}
-    {onexit}
-    onagain={again}
+    {level}
+    {...ending}
   />
 {/if}
 
@@ -354,6 +387,33 @@
 
   .light g {
     transition: opacity 0.3s;
+  }
+
+  /* 挂在灯杆旁边，手指够得着的大按钮 */
+  .press {
+    position: absolute;
+    right: calc(50% + max(var(--walker) * 0.62, var(--zebra) / 2) + 1vw);
+    bottom: 7%;
+    width: min(25vw, 19vh, 170px);
+    touch-action: none;
+  }
+
+  .press svg {
+    display: block;
+    width: 100%;
+  }
+
+  .press .cap {
+    transition: transform 0.1s;
+  }
+
+  .press:not(.on) .cap {
+    transform: translateY(5px);
+    fill: #d14438;
+  }
+
+  .press.on {
+    animation: beckon 0.9s ease-in-out infinite;
   }
 
   .walker {

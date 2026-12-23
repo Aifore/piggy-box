@@ -2,6 +2,7 @@ import { animalIds, animals } from '../../art/animals'
 import { foodIds, foods } from '../../art/foods'
 import { shapeIds, shapes } from '../../art/shapes'
 import { paintIds, paints, toyIds, toyImage, toys } from '../../art/toys'
+import type { PerLevel } from '../../lib/levels.svelte'
 import { shuffle } from '../../lib/shuffle'
 import { clothesIds, wardrobe } from '../morning/wardrobe'
 
@@ -89,11 +90,46 @@ function bySize(each: number, random: () => number): Board {
   }
 }
 
-export function makeRound(level: number, random: () => number = Math.random): Board[] {
-  if (level === 0) return [byKind(2, 2, random), byColor(2, 2, random), bySize(2, random)]
-  if (level === 1) return [byKind(3, 2, random), byColor(3, 2, random), bySize(3, random)]
-  return [byKind(4, 2, random), byColor(4, 2, random), bySize(4, random)]
+/** 颜色和大小都要看：两种颜色，各有一个大箱子和一个小箱子 */
+function byBoth(each: number, random: () => number): Board {
+  const chosen = shuffle(paintIds, random).slice(0, 2)
+  const groups = chosen.flatMap((id) => [
+    { id, size: '大', small: false },
+    { id, size: '小', small: true },
+  ])
+  return {
+    ask: '看看颜色，再看看大小，放进一样的箱子吧！',
+    boxes: groups.map(({ id, size, small }) => ({
+      name: `${paints[id].name}的${size}箱子`,
+      paint: paints[id].paint,
+      small,
+    })),
+    toys: flat(
+      groups.map(({ id, size, small }, box) =>
+        shuffle(toyIds, random)
+          .slice(0, each)
+          .map((toy) => ({
+            name: `${size}的${paints[id].name}${toys[toy].name}`,
+            image: toyImage(toy, id),
+            small,
+            box,
+          })),
+      ),
+      random,
+    ),
+  }
 }
+
+const plans: PerLevel<(random: () => number) => Board[]> = [
+  (random) => [byKind(2, 2, random), byColor(2, 2, random), bySize(2, random)],
+  (random) => [byKind(3, 2, random), byColor(3, 2, random), bySize(3, random)],
+  (random) => [byKind(4, 2, random), byColor(4, 2, random), bySize(4, random)],
+  (random) => [byKind(3, 3, random), byColor(3, 3, random), byBoth(1, random)],
+  (random) => [byKind(4, 3, random), byColor(3, 3, random), byBoth(2, random)],
+  (random) => [byColor(4, 3, random), byKind(4, 3, random), byBoth(3, random)],
+]
+
+export const makeRound = (level: number, random: () => number = Math.random): Board[] => plans[level](random)
 
 /** 庆祝时请出来的玩具。不同关里可能有重名的，只留一个 */
 export function pickGuests(round: readonly Board[]): Toy[] {

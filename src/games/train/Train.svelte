@@ -1,7 +1,8 @@
 <script lang="ts">
+  import { untrack } from 'svelte'
   import { animals } from '../../art/animals'
   import { things } from '../../art/things'
-  import { playSound, sayHello, speak, stopSpeaking } from '../../lib/audio'
+  import { playSound, sayHello, speak } from '../../lib/audio'
   import { atRest, centerOf, Drags, type DragItem } from '../../lib/drags'
   import { bloop, chug, fanfare, hum, pop, whistle } from '../../lib/synth'
   import { createReminder, createTimers, whileAwake } from '../../lib/timers.svelte'
@@ -9,7 +10,7 @@
   import type { GameProps } from '../types'
   import { loadName, makeRound, sameLoad, type Load } from './patterns'
 
-  let { paused, onexit }: GameProps = $props()
+  let { paused, level, ...ending }: GameProps = $props()
 
   interface Choice extends DragItem {
     load: Load
@@ -19,8 +20,7 @@
 
   const paints = ['#ffc53d', '#5cb856', '#5b9be0', '#b06fd8', '#ff8a26', '#f27aa0']
 
-  let level = $state(0)
-  let round = $state.raw(makeRound(0))
+  const round = untrack(() => makeRound(level))
   let index = $state(0)
   /** 已经装好几节空车厢 */
   let filled = $state(0)
@@ -138,18 +138,11 @@
     speak('又来了一列火车，空车厢里该装什么呀？', 1.2)
     reminder.restart()
   }
-
-  function again() {
-    stopSpeaking()
-    round = makeRound(++level)
-    party = false
-    arrive(0)
-  }
 </script>
 
-<div class="game" style="--n:{train.wagons.length}">
+<div class={['game', { many: choices.length > 3 }]} style="--n:{train.wagons.length}">
   <div class="track">
-    {#key `${level}-${index}`}
+    {#key index}
       <div class={['train', { leaving }]}>
         <svg class="engine" viewBox="0 0 220 200">
           <g class="smoke" fill="#fff"><circle cx="50" cy="20" r="20" /><circle cx="50" cy="20" r="14" /></g>
@@ -192,7 +185,7 @@
   </div>
 
   <div class="tray">
-    {#each choices as choice, i (`${level}-${index}-${loadName(choice.load)}-${choice.copy}`)}
+    {#each choices as choice, i (`${index}-${loadName(choice.load)}-${choice.copy}`)}
       <button
         class={['choice', choice.state, { hint: hint && !!answer && sameLoad(choice.load, answer) }]}
         style="--x:{choice.x}px;--y:{choice.y}px;--i:{i}"
@@ -221,8 +214,8 @@
   <Party
     friends={guests.map((id) => things[id])}
     onpoke={(i) => sayHello(guests[i], things[guests[i]].name)}
-    {onexit}
-    onagain={again}
+    {level}
+    {...ending}
   />
 {/if}
 
@@ -238,6 +231,10 @@
     align-items: center;
     padding: calc(var(--safe-top) + 80px) 0 calc(var(--safe-bottom) + 12px);
     touch-action: none;
+  }
+
+  .many {
+    --size: min(18.5vw, 19vh, 170px);
   }
 
   .track {

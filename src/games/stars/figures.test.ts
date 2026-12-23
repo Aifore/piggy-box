@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest'
+import { LEVELS } from '../../lib/levels.svelte'
 import { figureIds, figures, makeRound } from './figures'
 
 test('星星之间隔得够开，都在画面里', () => {
@@ -14,7 +15,7 @@ test('星星之间隔得够开，都在画面里', () => {
 })
 
 test('一局三幅不重样，下一局尽量换新的', () => {
-  for (let level = 0; level < 4; level++)
+  for (let level = 0; level < LEVELS; level++)
     for (let i = 0; i < 50; i++) {
       const round = makeRound(level)
       expect(round.every(Boolean)).toBe(true)

@@ -1,21 +1,23 @@
 <script lang="ts">
+  import { untrack } from 'svelte'
   import BigPig, { type Mood } from '../../art/BigPig.svelte'
   import { foods, type FoodId } from '../../art/foods'
   import { playSound, speak } from '../../lib/audio'
   import { atRest, centerOf, Drags, flyTo, type DragItem } from '../../lib/drags'
-  import { shuffle } from '../../lib/shuffle'
   import { bloop, calls, hum, pop } from '../../lib/synth'
   import { createReminder, createTimers, whileAwake } from '../../lib/timers.svelte'
-  import { clothesIds, wardrobe, type ClothesId } from './wardrobe'
+  import { wardrobe, weathers, whyNot, type ClothesId, type Outfit } from './wardrobe'
 
   let {
     paused,
     hue,
+    outfit,
     ondone,
   }: {
     paused: boolean
-    /** 每一局衣服换个颜色 */
+    /** 每一关衣服换个颜色 */
     hue: number
+    outfit: Outfit
     ondone: () => void
   } = $props()
 
@@ -23,31 +25,33 @@
     id: ClothesId | FoodId
   }
 
-  // 混进一样不能穿的，逗孩子笑
-  const joke = shuffle<FoodId>(['banana', 'carrot', 'corn', 'broccoli'])[0]
-  let items = $state<Item[]>(shuffle([...clothesIds, joke]).map((id) => ({ id, ...atRest() })))
+  const { weather, wear: needed, inOrder, rack } = untrack(() => outfit)
+  let items = $state<Item[]>(rack.map((id) => ({ id, ...atRest() })))
   let mood = $state<Mood>('idle')
   let hint = $state<Item['id'] | null>(null)
   let pig: HTMLElement
 
   const isClothes = (id: Item['id']): id is ClothesId => id in wardrobe
   const worn = $derived(items.filter((item) => item.state === 'done').map((item) => item.id))
-  const done = $derived(worn.length === clothesIds.length)
+  const next = $derived(needed.find((id) => !worn.includes(id)))
+  const done = $derived(!next)
   const about = (id: Item['id']) => (isClothes(id) ? wardrobe[id] : foods[id])
 
   const later = createTimers()
   const reminder = createReminder(later, (count) => {
-    const next = clothesIds.find((id) => !worn.includes(id))
     if (!next) return
     hint = next
-    if (count < 2) speak(`帮小猪穿上${wardrobe[next].name}吧！`)
+    if (count < 2) speak(call(next))
   })
+
+  const call = (id: ClothesId) => `帮小猪${wardrobe[id].verb}${wardrobe[id].name}吧！`
 
   whileAwake(
     () => paused,
     (first) => {
       if (done) return
-      speak('洗干净啦，来穿衣服吧！', first ? 0.6 : 0.5)
+      const opening = weather ? `${weathers[weather].tell}该穿什么出门呢？` : '洗干净啦，来穿衣服吧！'
+      speak(inOrder && next ? `听好哦，先${call(next)}` : opening, first ? 0.6 : 0.5)
       reminder.restart()
     },
     () => {
@@ -98,6 +102,17 @@
       speak(`哈哈，${foods[item.id].name}不能穿在身上呀！`, 0.4)
       return
     }
+    const reason = whyNot(weather, item.id) ?? (inOrder && next && item.id !== next ? `先${call(next)}` : null)
+    if (reason) {
+      item.state = 'ready'
+      item.x = item.y = 0
+      item.hops++
+      feel('no', 0.8)
+      playSound(hum)
+      speak(reason, 0.4)
+      reminder.restart()
+      return
+    }
     // 飞到它在身上的位置
     const box = pig.getBoundingClientRect()
     const place = wardrobe[item.id]
@@ -107,7 +122,7 @@
     })
     item.state = 'done'
     playSound(pop(worn.length * 2))
-    speak(`穿上${place.name}啦！`, 0.2)
+    speak(inOrder && next ? `好，再${call(next)}` : `${place.verb}${place.name}啦！`, 0.2)
     if (!done) {
       reminder.restart()
       return
@@ -137,6 +152,19 @@
     />
   {/if}
 {/snippet}
+
+{#if weather}
+  <div class={['weather', weather]} aria-hidden="true">
+    {#if weather === 'sunny'}
+      <svg viewBox="0 0 200 200">
+        <g stroke="#ffc53d" stroke-width="13" stroke-linecap="round">
+          {#each { length: 8 }, i}<path d="M100 26V8" transform="rotate({i * 45} 100 100)" />{/each}
+        </g>
+        <circle cx="100" cy="100" r="62" fill="#ffd84a" />
+      </svg>
+    {/if}
+  </div>
+{/if}
 
 <div class="dress">
   <div class="pig" bind:this={pig} data-worn={worn.length}>
@@ -178,6 +206,47 @@
 </div>
 
 <style>
+  /* 窗外的天气，铺满整个背景 */
+  .weather {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+  }
+
+  .sunny {
+    background: linear-gradient(#8fd6ff, #fff3c4 75%);
+  }
+
+  .sunny svg {
+    position: absolute;
+    top: 3%;
+    right: 4%;
+    width: min(30vw, 30vh);
+  }
+
+  .rainy {
+    background: linear-gradient(#8fa3b8, #c3d0da 75%);
+  }
+
+  .rainy::before,
+  .snowy::before {
+    content: '';
+    position: absolute;
+    inset: -140px 0 0;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='110' height='140'%3E%3Cg stroke='white' stroke-width='4' stroke-linecap='round' opacity='.75'%3E%3Cpath d='M20 12v24M74 82v24'/%3E%3C/g%3E%3C/svg%3E");
+    animation: falling 0.7s linear infinite;
+  }
+
+  .snowy {
+    background: linear-gradient(#a9c4de, #eef5fb 75%);
+  }
+
+  .snowy::before {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='110' height='140'%3E%3Cg fill='white'%3E%3Ccircle cx='22' cy='24' r='7'/%3E%3Ccircle cx='78' cy='62' r='5'/%3E%3Ccircle cx='40' cy='108' r='8'/%3E%3C/g%3E%3C/svg%3E");
+    animation-duration: 5s;
+  }
+
   .dress {
     --item: min(27vw, 14.5vh, 170px);
     position: absolute;
@@ -276,6 +345,12 @@
 
     .rack {
       flex: none;
+    }
+  }
+
+  @keyframes falling {
+    to {
+      transform: translateY(140px);
     }
   }
 

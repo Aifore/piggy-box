@@ -2,14 +2,14 @@
   import { untrack } from 'svelte'
   import { MediaQuery } from 'svelte/reactivity'
   import { animals } from '../../art/animals'
-  import { playSound, speak, stopSpeaking } from '../../lib/audio'
+  import { playSound, speak } from '../../lib/audio'
   import { bloop, calls, fanfare, hum, pop, splash } from '../../lib/synth'
   import { createReminder, createTimers, whileAwake } from '../../lib/timers.svelte'
   import Party from '../../shell/Party.svelte'
   import type { GameProps } from '../types'
   import { fishImage, fishName, makeRound, matches, wishName, type Kind } from './pond'
 
-  let { paused, onexit }: GameProps = $props()
+  let { paused, level, ...ending }: GameProps = $props()
 
   interface Fish extends Kind {
     id: number
@@ -28,8 +28,7 @@
 
   const portrait = new MediaQuery('orientation: portrait')
 
-  let level = $state(0)
-  let round = $state.raw(makeRound(0))
+  const round = untrack(() => makeRound(level))
   let index = $state(0)
   let nextId = 0
   let school = $state<Fish[]>(stock(0))
@@ -175,7 +174,7 @@
     mistakes = 0
     playSound(pop(caught.length))
     if (landed < wish.count) {
-      speak('钓到一条，再来一条！')
+      speak(`钓到${landed === 1 ? '一' : '两'}条，再来一条！`)
       reminder.restart()
       return
     }
@@ -200,14 +199,6 @@
     if (paused) return
     ask(0.4)
     reminder.restart()
-  }
-
-  function again() {
-    stopSpeaking()
-    round = makeRound(++level)
-    caught = []
-    party = false
-    start(0)
   }
 </script>
 
@@ -276,8 +267,8 @@
   <Party
     friends={guests.map((fish) => ({ name: fishName(fish), image: fishImage(fish.color) }))}
     onpoke={(i) => speak(fishName(guests[i]))}
-    {onexit}
-    onagain={again}
+    {level}
+    {...ending}
   />
 {/if}
 
@@ -340,6 +331,11 @@
 
   .wish span:not(:only-child) {
     width: min(17vw, 11vh, 110px);
+  }
+
+  .wish span:nth-last-child(n + 3),
+  .wish span:nth-last-child(n + 3) ~ span {
+    width: min(15vw, 9.5vh, 100px);
   }
 
   .wish img {

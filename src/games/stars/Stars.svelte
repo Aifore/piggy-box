@@ -1,14 +1,22 @@
+<script module lang="ts">
+  import type { FigureId } from './figures'
+
+  /** 上一局连过的，这一局尽量不重复 */
+  let last: readonly FigureId[] = []
+</script>
+
 <script lang="ts">
-  import { playSound, speak, stopSpeaking } from '../../lib/audio'
+  import { untrack } from 'svelte'
+  import { playSound, speak } from '../../lib/audio'
   import { ding, fanfare, pop } from '../../lib/synth'
   import { createReminder, createTimers, whileAwake } from '../../lib/timers.svelte'
   import Party from '../../shell/Party.svelte'
   import type { GameProps } from '../types'
   import { figureImage, figures, makeRound } from './figures'
 
-  let { paused, onexit }: GameProps = $props()
+  let { paused, level, ...ending }: GameProps = $props()
 
-  const numbers = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十']
+  const numbers = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十', '十一', '十二', '十三', '十四']
   const sky = Array.from({ length: 46 }, () => ({
     x: Math.random() * 100,
     y: Math.random() * 100,
@@ -16,8 +24,8 @@
     delay: Math.random() * -4,
   }))
 
-  let level = $state(0)
-  let round = $state.raw(makeRound(0))
+  const round = untrack(() => makeRound(level, Math.random, last))
+  last = round
   let index = $state(0)
   /** 已经连上几颗 */
   let lit = $state(0)
@@ -136,13 +144,6 @@
     hint = false
     if (!paused) ask(0.4)
   }
-
-  function again() {
-    stopSpeaking()
-    round = makeRound(++level, Math.random, round)
-    party = false
-    start(0)
-  }
 </script>
 
 <div class="game">
@@ -152,7 +153,7 @@
     {/each}
   </div>
 
-  {#key `${level}-${index}`}
+  {#key index}
     <svg
       class="board"
       bind:this={board}
@@ -200,8 +201,8 @@
   <Party
     friends={round.map((id) => ({ name: figures[id].name, image: figureImage(id) }))}
     onpoke={(i) => speak(figures[round[i]].name)}
-    {onexit}
-    onagain={again}
+    {level}
+    {...ending}
   />
 {/if}
 

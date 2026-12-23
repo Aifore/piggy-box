@@ -1,6 +1,7 @@
 <script lang="ts">
+  import { untrack } from 'svelte'
   import { animals } from '../../art/animals'
-  import { playSound, sayHello, speak, stopSpeaking } from '../../lib/audio'
+  import { playSound, sayHello, speak } from '../../lib/audio'
   import { atRest, centerOf, Drags, flyTo, type DragItem } from '../../lib/drags'
   import { bloop, calls, fanfare, hum, pop } from '../../lib/synth'
   import { createReminder, createTimers, whileAwake } from '../../lib/timers.svelte'
@@ -8,17 +9,16 @@
   import type { GameProps } from '../types'
   import { makeRound } from './order'
 
-  let { paused, onexit }: GameProps = $props()
+  let { paused, level, ...ending }: GameProps = $props()
 
   interface Item extends DragItem {
     /** 应该第几个放 */
     at: number
   }
 
-  const paints = ['#ec4141', '#ff8a26', '#ffd033', '#5cb856', '#4a9bee']
+  const paints = ['#ec4141', '#ff8a26', '#ffd033', '#5cb856', '#4a9bee', '#b06fd8']
 
-  let level = $state(0)
-  let round = $state.raw(makeRound(0))
+  const round = untrack(() => makeRound(level))
   let index = $state(0)
   let items = $state<Item[]>(lay(0))
   let hint = $state(false)
@@ -31,6 +31,8 @@
 
   const task = $derived(round[index])
   const rings = $derived(task.kind === 'rings')
+  /** 这一题要先找大的 */
+  const shrinking = $derived(task.kind !== 'line')
   const count = $derived(items.filter((item) => item.state === 'done').length)
   const complete = $derived(count === items.length)
 
@@ -46,9 +48,11 @@
   })
 
   const which = () =>
-    rings
+    shrinking
       ? count === 0
-        ? '先找最大的圈圈！'
+        ? rings
+          ? '先找最大的圈圈！'
+          : '先找最大的那个！'
         : '剩下的里面，哪个最大呀？'
       : count === 0
         ? '先找最小的那个！'
@@ -70,7 +74,7 @@
     speak(
       rings
         ? '叠一座高高的塔！大的放下面，小的放上面！'
-        : `${animals[task.animal].name}们来排队啦！从小到大站好！`,
+        : `${animals[task.animal].name}们来排队啦！${shrinking ? '大的站前面，从大到小站好！' : '从小到大站好！'}`,
       delay,
     )
     reminder.restart()
@@ -123,7 +127,7 @@
     later(0.8, () => {
       if (rings) playSound(pop(7))
       else playSound(calls[task.animal])
-      speak(rings ? '哇，叠得好高呀！' : '排得真整齐！一个比一个大！', rings ? 0.3 : 0.9)
+      speak(rings ? '哇，叠得好高呀！' : `排得真整齐！一个比一个${shrinking ? '小' : '大'}！`, rings ? 0.3 : 0.9)
     })
     if (index < round.length - 1) later(4, () => start(index + 1))
     else
@@ -143,13 +147,6 @@
     if (!paused) ask(0.5)
   }
 
-  function again() {
-    stopSpeaking()
-    round = makeRound(++level)
-    party = false
-    start(0)
-  }
-
   function onclick(event: MouseEvent, item: Item) {
     if (event.detail === 0 && !paused) put(item, event.currentTarget as HTMLElement)
   }
@@ -163,8 +160,8 @@
   {/if}
 {/snippet}
 
-<div class={['game', task.kind]} style="--n:{items.length}">
-  {#key `${level}-${index}`}
+<div class={['game', rings ? 'rings' : 'line']} style="--n:{items.length}">
+  {#key index}
     <div class={['stage', { shaking, complete }]} bind:this={stage}>
       {#if rings}<b class="pole"></b>{/if}
       {#each task.sizes as size, at (size)}
@@ -210,15 +207,15 @@
   <Party
     friends={round.map((t) => animals[t.animal])}
     onpoke={(i) => sayHello(round[i].animal, animals[round[i].animal].name)}
-    {onexit}
-    onagain={again}
+    {level}
+    {...ending}
   />
 {/if}
 
 <style>
   .game {
     /* 一格的宽度；圈圈的高度是宽度的三分之一 */
-    --cell: min(29vw, 24vh, 240px);
+    --cell: min(29vw, 154vh / (var(--n) + 1.4), 24vh, 240px);
     --ring: calc(var(--cell) * 0.34);
     position: absolute;
     inset: 0;
@@ -420,7 +417,7 @@
 
   @media (orientation: landscape) {
     .game {
-      --cell: min(23vw, 40vh, 280px);
+      --cell: min(23vw, 256vh / (var(--n) + 1.4), 40vh, 280px);
       padding-top: calc(var(--safe-top) + 12px);
     }
 
@@ -434,7 +431,7 @@
     }
 
     .line {
-      --cell: min((100vw - 200px) / 5, 34vh, 220px);
+      --cell: min((100vw - 200px) / max(var(--n), 5), 34vh, 220px);
     }
   }
 

@@ -1,4 +1,5 @@
 import { colorIds, colors, type ColorId } from '../../art/foods'
+import type { PerLevel } from '../../lib/levels.svelte'
 import { shuffle } from '../../lib/shuffle'
 import { svgImage } from '../../lib/svg'
 
@@ -35,28 +36,33 @@ export const fishImage = (color: ColorId) =>
 
 export const fishName = ({ color, big }: Kind) => `${colors[color].name}的${big ? '大' : '小'}鱼`
 
-const numbers = ['', '一', '两']
+const numbers = ['', '一', '两', '三']
 export function wishName({ color, big, count }: Pick<Wish, 'color' | 'big' | 'count'>) {
   const size = big === undefined ? '' : big ? '大' : '小'
   return `${numbers[count]}条${color ? `${colors[color].name}的` : ''}${size}鱼`
 }
 
-const plans: { by: ('color' | 'size' | 'both')[]; count: number; fish: number }[] = [
-  { by: ['color', 'color', 'size', 'color'], count: 1, fish: 4 },
-  { by: ['color', 'both', 'both', 'both'], count: 1, fish: 5 },
-  { by: ['both', 'both', 'both', 'both'], count: 2, fish: 6 },
+/** by：每一题按什么钓；count：每一题钓几条 */
+const plans: PerLevel<{ by: ('color' | 'size' | 'both')[]; count: number[]; fish: number }> = [
+  { by: ['color', 'color', 'size', 'color'], count: [1, 1, 1, 1], fish: 4 },
+  { by: ['color', 'both', 'both', 'both'], count: [1, 1, 1, 1], fish: 5 },
+  { by: ['both', 'both', 'both', 'both'], count: [2, 2, 2, 2], fish: 6 },
+  { by: ['color', 'both', 'size', 'both'], count: [2, 2, 3, 2], fish: 7 },
+  { by: ['both', 'size', 'both', 'both'], count: [2, 3, 3, 3], fish: 8 },
+  { by: ['both', 'both', 'size', 'both', 'both'], count: [3, 2, 3, 3, 3], fish: 10 },
 ]
 
 export function makeRound(level: number, random: () => number = Math.random): Wish[] {
-  const plan = plans[Math.min(level, plans.length - 1)]
+  const plan = plans[level]
   const wanted = shuffle(colorIds, random)
   return plan.by.map((by, i) => {
     const color = wanted[i]
+    const count = plan.count[i]
     const big = random() < 0.5
     const wish = {
       color: by === 'size' ? undefined : color,
       big: by === 'color' ? undefined : big,
-      count: plan.count,
+      count,
     }
     const all = colorIds.flatMap((color): Kind[] => [
       { color, big: true },
@@ -66,7 +72,7 @@ export function makeRound(level: number, random: () => number = Math.random): Wi
     const wrong = shuffle(all.filter((fish) => !matches(wish, fish)), random)
     // 两个特征都要听的时候，一定混进“颜色对、大小不对”的
     if (by === 'both') wrong.sort((a, b) => Number(b.color === color) - Number(a.color === color))
-    const targets = Array.from({ length: plan.count }, (_, k) => right[k % right.length])
-    return { ...wish, fish: shuffle([...targets, ...wrong.slice(0, plan.fish - plan.count)], random) }
+    const targets = Array.from({ length: count }, (_, k) => right[k % right.length])
+    return { ...wish, fish: shuffle([...targets, ...wrong.slice(0, plan.fish - count)], random) }
   })
 }

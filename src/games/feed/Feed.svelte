@@ -2,15 +2,15 @@
   import { untrack } from 'svelte'
   import BigPig, { type Mood } from '../../art/BigPig.svelte'
   import { colors, foods, type FoodId } from '../../art/foods'
-  import { playSound, speak, stopSpeaking } from '../../lib/audio'
+  import { playSound, speak } from '../../lib/audio'
   import { atRest, centerOf, Drags, flyTo, putBack, type DragItem } from '../../lib/drags'
   import { bloop, burp, calls, fanfare, hum, munch, pop } from '../../lib/synth'
   import { createTimers } from '../../lib/timers.svelte'
   import Party from '../../shell/Party.svelte'
   import type { GameProps } from '../types'
-  import { accepts, askFor, describe, makeRound, praise, redirect } from './menu'
+  import { accepts, askFor, describe, makeRound, praise, redirect, slotsOf } from './menu'
 
-  let { paused, onexit }: GameProps = $props()
+  let { paused, level, ...ending }: GameProps = $props()
 
   interface Item extends DragItem {
     food: FoodId
@@ -19,8 +19,7 @@
   /** 停下来几秒后提醒 */
   const HINT_AFTER = 8
 
-  let level = $state(0)
-  let round = $state.raw(makeRound(0))
+  const round = untrack(() => makeRound(level))
   let index = $state(0)
   let items = $state<Item[]>(lay(0))
   /** 这一道已经吃下的 */
@@ -126,7 +125,7 @@
     if (full || item.state === 'done') return putBack(item)
     look = { x: 0, y: 0 }
 
-    if (!accepts(wish, item.food)) {
+    if (!accepts(wish, item.food, fed)) {
       putBack(item)
       item.hops++
       feel('no', 0.8)
@@ -188,16 +187,6 @@
     if (!paused) ask(0.4)
   }
 
-  function again() {
-    stopSpeaking()
-    round = makeRound(++level)
-    index = 0
-    tasted = []
-    total = 0
-    party = false
-    startCourse()
-  }
-
   function pokePig() {
     if (paused || full) return
     playSound(calls.pig)
@@ -213,16 +202,14 @@
 
 <div class="game">
   <button class="wish" onclick={() => !paused && !full && ask(0)} aria-label={askFor(wish)}>
-    {#key index + level * 10}
+    {#key index}
       <span class={['slots', { many: wish.count > 3 }]}>
         {#if wish.kind === 'food'}<b>{wish.count}</b>{/if}
-        {#each { length: wish.count }, i}
+        {#each slotsOf(wish, fed) as { food, got }}
           <span class="slot">
-            {#if fed[i]}
-              <img class="got" src={foods[fed[i]].image} alt="" draggable="false" />
-            {:else if wish.kind === 'food'}
-              <img src={foods[wish.food].image} alt="" draggable="false" />
-            {:else}
+            {#if food}
+              <img class={{ got }} src={foods[food].image} alt="" draggable="false" />
+            {:else if wish.kind === 'color'}
               <!-- 一团颜料 -->
               <svg viewBox="0 0 100 100" fill={colors[wish.color].paint}>
                 <path d="M50 8Q66 4 70 18Q90 16 88 36Q102 50 88 62Q92 84 72 82Q62 98 48 88Q30 98 24 80Q4 78 12 58Q0 44 14 34Q14 14 34 18Q40 6 50 8Z" />
@@ -241,7 +228,7 @@
   <div class="table" style="--columns:{items.length === 4 ? 2 : 3}">
     {#each items as item, i (item)}
       <button
-        class={['food', item.state, { hint: hinting && item.state === 'ready' && accepts(wish, item.food) }]}
+        class={['food', item.state, { hint: hinting && item.state === 'ready' && accepts(wish, item.food, fed) }]}
         style="--x:{item.x}px;--y:{item.y}px;--i:{i}"
         aria-label={describe(item.food)}
         disabled={item.state === 'done'}
@@ -263,8 +250,8 @@
   <Party
     friends={tasted.map((food) => foods[food])}
     onpoke={(i) => speak(describe(tasted[i]))}
-    {onexit}
-    onagain={again}
+    {level}
+    {...ending}
   />
 {/if}
 

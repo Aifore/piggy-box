@@ -1,21 +1,21 @@
 <script lang="ts">
+  import { untrack } from 'svelte'
   import { things, type ThingId } from '../../art/things'
-  import { playSound, sayHello, speak, stopSpeaking } from '../../lib/audio'
+  import { playSound, sayHello, speak } from '../../lib/audio'
   import { bloop, fanfare, pop, swoosh } from '../../lib/synth'
   import { createReminder, createTimers, whileAwake } from '../../lib/timers.svelte'
   import Party from '../../shell/Party.svelte'
   import type { GameProps } from '../types'
   import { columns, makeRound } from './deck'
 
-  let { paused, onexit }: GameProps = $props()
+  let { paused, level, ...ending }: GameProps = $props()
 
   interface Card {
     id: ThingId
     state: 'down' | 'up' | 'matched'
   }
 
-  let level = $state(0)
-  let round = $state.raw(makeRound(0))
+  const round = untrack(() => makeRound(level))
   let index = $state(0)
   let cards = $state<Card[]>(deal(0))
   /** 全部翻开给孩子看一眼 */
@@ -124,13 +124,6 @@
     if (!paused) reveal('看一看，大家都在哪里！', 0.4)
   }
 
-  function again() {
-    stopSpeaking()
-    round = makeRound(++level)
-    party = false
-    start(0)
-  }
-
   /** 提示哪两张：已经翻开一张就提示另一张，否则随便一对 */
   const hinted = $derived.by(() => {
     if (!hinting) return null
@@ -144,7 +137,7 @@
     grid.landscape}"
 >
   <div class="cards">
-    {#each cards as card, i (`${level}-${index}-${i}`)}
+    {#each cards as card, i (`${index}-${i}`)}
       <button
         class={[
           'card',
@@ -176,8 +169,8 @@
   <Party
     friends={guests.map((id) => things[id])}
     onpoke={(i) => sayHello(guests[i], things[guests[i]].name)}
-    {onexit}
-    onagain={again}
+    {level}
+    {...ending}
   />
 {/if}
 
@@ -186,7 +179,7 @@
     --gap: min(2.4vmin, 20px);
     --size: min(
       (100vw - 32px - (var(--pc) - 1) * var(--gap)) / var(--pc),
-      (100vh - 108px - var(--pr) * var(--gap)) / var(--pr),
+      (100vh - var(--safe-top) - var(--safe-bottom) - 100px - var(--pr) * var(--gap)) / var(--pr),
       250px
     );
     --columns: var(--pc);

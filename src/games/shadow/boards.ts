@@ -2,6 +2,7 @@ import { animalIds } from '../../art/animals'
 import { foodIds } from '../../art/foods'
 import { shapeIds } from '../../art/shapes'
 import type { ThingId } from '../../art/things'
+import type { PerLevel } from '../../lib/levels.svelte'
 import { shuffle } from '../../lib/shuffle'
 
 export interface Board {
@@ -16,19 +17,28 @@ const alike: [ThingId, ThingId][] = [
   ['cat', 'pig'],
   ['duck', 'bird'],
   ['apple', 'orange'],
+  ['circle', 'orange'],
+  ['circle', 'apple'],
+  ['moon', 'banana'],
 ]
 
 /** 每一题有几对；连着玩会慢慢变多 */
-const sizes = [
+const sizes: PerLevel<readonly number[]> = [
   [2, 3, 3, 4, 4],
   [3, 3, 4, 4, 5],
   [3, 4, 4, 5, 6],
+  [4, 5, 6, 6, 6],
+  [5, 6, 6, 6, 8],
+  [6, 6, 8, 8, 8],
 ]
 
 export function makeRound(level: number, random: () => number = Math.random): Board[] {
-  const kinds: readonly (readonly ThingId[])[] = [shapeIds, animalIds, foodIds, shapeIds, animalIds]
+  // 后三关最后两题什么都有
+  const mixed: readonly ThingId[] = [...shapeIds, ...animalIds, ...foodIds]
+  const kinds: readonly (readonly ThingId[])[] =
+    level < 3 ? [shapeIds, animalIds, foodIds, shapeIds, animalIds] : [shapeIds, animalIds, foodIds, mixed, mixed]
   const used = new Set<ThingId>()
-  return sizes[Math.min(level, sizes.length - 1)].map((size, i) => {
+  return sizes[level].map((size, i) => {
     // 这一局没出现过的优先
     const pool = shuffle(kinds[i], random).sort((a, b) => Number(used.has(a)) - Number(used.has(b)))
     const pieces: ThingId[] = []

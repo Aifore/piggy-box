@@ -1,4 +1,15 @@
+import type { PerLevel } from '../../lib/levels.svelte'
 import { shuffle } from '../../lib/shuffle'
+
+/** 每一局三个迷宫，每边几格 */
+export const sizes: PerLevel<readonly number[]> = [
+  [3, 4, 4],
+  [4, 5, 5],
+  [5, 5, 6],
+  [6, 6, 6],
+  [6, 7, 7],
+  [7, 7, 8],
+]
 
 export interface Maze {
   /** 每边几格，格子按从左到右、从上到下编号 */
