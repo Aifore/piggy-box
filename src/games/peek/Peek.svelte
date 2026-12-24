@@ -1,29 +1,37 @@
 <script lang="ts">
   import { untrack } from 'svelte'
+  import { flip } from 'svelte/animate'
   import { animals, type AnimalId } from '../../art/animals'
-  import { hideouts } from '../../art/hideouts'
+  import { hideouts, type HideoutId } from '../../art/hideouts'
   import { playSound, sayHello } from '../../lib/audio'
+  import { patience } from '../../lib/levels.svelte'
   import { bloop, calls, fanfare, pop, swoosh } from '../../lib/synth'
   import { createReminder, createTimers, whileAwake } from '../../lib/timers.svelte'
   import Party from '../../shell/Party.svelte'
   import type { GameProps } from '../types'
-  import { makeRound } from './places'
+  import { makeRound, moves, swap, type Place } from './places'
 
   let { paused, level, ...ending }: GameProps = $props()
 
   const round = untrack(() => makeRound(level))
   let index = $state(0)
   let found = $state<AnimalId[]>([])
-  /** 正从后面探头的是第几个地方 */
-  let peeking = $state(-1)
+  /** 从左到右的地方，换位置时会变 */
+  let places = $state.raw<Place[]>(round[0])
+  /** 正从哪里后面探头 */
+  let peeking = $state<HideoutId | null>(null)
   /** 开头几题先露个脸再躲起来，越往后越少 */
   let showing = $state(false)
   /** 每个地方被翻了几次，用来重放晃动 */
-  let pokes = $state<number[]>([])
+  let pokes = $state<Partial<Record<HideoutId, number>>>({})
+  /** 正在给孩子看、换位置，这时候先不能翻 */
+  let mixing = $state(false)
+  /** 这一题已经换好位置了 */
+  let mixed = false
   let party = $state(false)
   let misses = 0
 
-  const places = $derived(round[index])
+  const { swaps, seconds } = untrack(() => moves[level])
   const hiding = $derived(places.map((p) => p.animal).filter((a) => a !== null))
   const complete = $derived(found.length === hiding.length)
   const guests = $derived([
@@ -31,7 +39,7 @@
   ])
 
   const later = createTimers()
-  const reminder = createReminder(later, () => peek(2))
+  const reminder = createReminder(later, () => peek(2), untrack(() => patience(level)))
 
   whileAwake(
     () => paused,
@@ -39,9 +47,33 @@
     () => reminder.stop(),
   )
 
+  /** 看清楚谁躲在哪，躲好以后换几次位置 */
+  function mix(delay: number) {
+    if (mixing) return
+    mixing = true
+    showing = true
+    const hidden = delay + 1.4 + hiding.length * 0.5
+    later(hidden, () => {
+      showing = false
+      playSound(swoosh)
+    })
+    for (let i = 0; i < swaps; i++)
+      later(hidden + 0.7 + i * (seconds + 0.15), () => {
+        places = swap(places)
+        playSound(bloop)
+      })
+    later(hidden + 0.7 + swaps * (seconds + 0.15), () => {
+      mixing = false
+      mixed = true
+      playSound(pop(5))
+      if (!paused) reminder.restart()
+    })
+  }
+
   function begin(delay: number) {
+    if (swaps > 0 && !mixed) return mix(delay)
     reminder.restart()
-    if (index < (level < 3 ? 2 : level < 5 ? 1 : 0) && found.length === 0) {
+    if (swaps === 0 && index < (level < 3 ? 2 : level < 5 ? 1 : 0) && found.length === 0) {
       showing = true
       later(delay + 1.2, () => {
         showing = false
@@ -50,33 +82,32 @@
     }
   }
 
-  // 藏着的动物会忍不住探一下头
+  // 藏着的动物会忍不住探一下头。换过位置的要靠记，少探几次
   $effect(() => {
     if (paused || party) return
-    const timer = setInterval(() => !showing && peek(0.9), 3200)
+    const timer = setInterval(() => !showing && !mixing && peek(swaps ? 0.6 : 0.9), swaps ? 9000 : 3200)
     return () => clearInterval(timer)
   })
 
   function peek(seconds: number) {
-    const left = places.flatMap((p, i) => (p.animal && !found.includes(p.animal) ? [i] : []))
-    if (left.length === 0 || paused) return
+    const left = places.flatMap((p) => (p.animal && !found.includes(p.animal) ? [p.hideout] : []))
+    if (left.length === 0 || paused || mixing) return
     const next = left[Math.floor(Math.random() * left.length)]
     peeking = next
     later(seconds, () => {
-      if (peeking === next) peeking = -1
+      if (peeking === next) peeking = null
     })
   }
 
-  function look(at: number) {
-    if (paused || party) return
-    const { animal } = places[at]
+  function look({ hideout, animal }: Place) {
+    if (paused || party || mixing) return
     if (animal && found.includes(animal)) {
       sayHello(animal)
       return
     }
     if (complete) return
     showing = false
-    pokes[at] = (pokes[at] ?? 0) + 1
+    pokes[hideout] = (pokes[hideout] ?? 0) + 1
     reminder.restart()
     if (!animal) {
       playSound(bloop)
@@ -99,9 +130,11 @@
 
   function start(at: number) {
     index = at
+    places = round[at]
+    mixed = false
     found = []
-    pokes = []
-    peeking = -1
+    pokes = {}
+    peeking = null
     misses = 0
     playSound(pop(at))
     if (!paused) begin(0.4)
@@ -120,30 +153,31 @@
       <button
         class="place"
         style="--i:{i}"
+        animate:flip={{ duration: seconds * 1000 }}
         data-animal={place.animal ?? ''}
         aria-label={hideouts[place.hideout].name}
-        onpointerdown={() => look(i)}
-        onclick={(event) => event.detail === 0 && look(i)}
+        onpointerdown={() => look(place)}
+        onclick={(event) => event.detail === 0 && look(place)}
       >
         {#if place.animal}
           <img
             class={[
               'animal',
-              { peek: peeking === i, out: showing || found.includes(place.animal), found: found.includes(place.animal) },
+              { peek: peeking === place.hideout, out: showing || found.includes(place.animal), found: found.includes(place.animal) },
             ]}
             src={animals[place.animal].image}
             alt=""
             draggable="false"
           />
         {/if}
-        {#key pokes[i]}
+        {#key pokes[place.hideout]}
           <img
-            class={['hideout', { rustle: pokes[i] > 0 }]}
+            class={['hideout', { rustle: (pokes[place.hideout] ?? 0) > 0 }]}
             src={hideouts[place.hideout].image}
             alt=""
             draggable="false"
           />
-          {#if pokes[i] > 0 && !place.animal}
+          {#if pokes[place.hideout] && !place.animal}
             <!-- 没找到，飞出来一只蝴蝶 -->
             <svg class="butterfly" viewBox="0 0 60 50">
               <g fill="#b79bff"><ellipse cx="18" cy="17" rx="16" ry="14" /><ellipse cx="42" cy="17" rx="16" ry="14" /></g>

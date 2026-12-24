@@ -10,6 +10,8 @@ export interface Board {
   shadows: ThingId[]
   /** 下面等着找影子的 */
   pieces: ThingId[]
+  /** 每个影子转了多少度 */
+  turns: number[]
 }
 
 /** 只看轮廓很难分清的，不放在同一题里 */
@@ -30,13 +32,34 @@ const sizes: PerLevel<readonly number[]> = [
   [4, 5, 6, 6, 6],
   [5, 6, 6, 6, 8],
   [6, 6, 8, 8, 8],
+  [8, 8, 8, 10, 10],
+  [6, 6, 8, 8, 8],
+  [6, 8, 8, 8, 10],
+  [6, 8, 8, 8, 10],
+  [8, 8, 10, 10, 10],
+  [10, 10, 10, 10, 10],
+]
+
+/** 第八关起影子会转：先是歪一点，再躺倒，最后还有倒过来的 */
+const turnings: PerLevel<readonly number[]> = [
+  [0], [0], [0], [0], [0], [0],
+  [0],
+  [-45, 45],
+  [-90, 90],
+  [-90, 90, 180],
+  [-90, 90, 180],
+  [-135, -90, 90, 135, 180],
 ]
 
 export function makeRound(level: number, random: () => number = Math.random): Board[] {
-  // 后三关最后两题什么都有
+  // 第四关起最后两题什么都有，第七关起每题都是
   const mixed: readonly ThingId[] = [...shapeIds, ...animalIds, ...foodIds]
   const kinds: readonly (readonly ThingId[])[] =
-    level < 3 ? [shapeIds, animalIds, foodIds, shapeIds, animalIds] : [shapeIds, animalIds, foodIds, mixed, mixed]
+    level < 3
+      ? [shapeIds, animalIds, foodIds, shapeIds, animalIds]
+      : level < 6
+        ? [shapeIds, animalIds, foodIds, mixed, mixed]
+        : [mixed, mixed, mixed, mixed, mixed]
   const used = new Set<ThingId>()
   return sizes[level].map((size, i) => {
     // 这一局没出现过的优先
@@ -50,7 +73,8 @@ export function makeRound(level: number, random: () => number = Math.random): Bo
       if (!clash) pieces.push(id)
     }
     pieces.forEach((id) => used.add(id))
-    return { pieces, shadows: mixUp(pieces, random) }
+    const turns = pieces.map(() => turnings[level][Math.floor(random() * turnings[level].length)])
+    return { pieces, shadows: mixUp(pieces, random), turns }
   })
 }
 

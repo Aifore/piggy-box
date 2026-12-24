@@ -1,6 +1,15 @@
 import { expect, test } from 'vitest'
 import { around, makeMaze, route } from './maze'
 
+test('星星不重复，也不会放在起点和终点', () => {
+  for (let i = 0; i < 100; i++) {
+    const { stars, start, goal } = makeMaze(7 + (i % 5), Math.random, 4)
+    expect(new Set(stars).size).toBe(4)
+    expect(stars).not.toContain(start)
+    expect(stars).not.toContain(goal)
+  }
+})
+
 test('每一格都走得到，只有一条路，终点够远', () => {
   for (let i = 0; i < 200; i++) {
     const size = 3 + (i % 6)

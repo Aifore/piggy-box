@@ -2,11 +2,12 @@
   import { untrack } from 'svelte'
   import { things, type ThingId } from '../../art/things'
   import { playSound, sayHello } from '../../lib/audio'
+  import { patience } from '../../lib/levels.svelte'
   import { bloop, fanfare, pop, swoosh } from '../../lib/synth'
   import { createReminder, createTimers, whileAwake } from '../../lib/timers.svelte'
   import Party from '../../shell/Party.svelte'
   import type { GameProps } from '../types'
-  import { columns, makeRound } from './deck'
+  import { columns, glance, makeRound, mercy } from './deck'
 
   let { paused, level, ...ending }: GameProps = $props()
 
@@ -36,7 +37,7 @@
   const later = createTimers()
   const reminder = createReminder(later, () => {
     if (!revealing) hinting = true
-  })
+  }, untrack(() => patience(level)))
 
   whileAwake(
     () => paused,
@@ -51,7 +52,7 @@
   function reveal(delay = 0) {
     revealing = true
     reminder.stop()
-    later(delay + 1.4 + cards.length * 0.2, () => {
+    later(delay + (1.4 + cards.length * 0.2) * glance(level), () => {
       revealing = false
       playSound(swoosh)
       if (!paused) reminder.restart()
@@ -92,7 +93,7 @@
     closing = later(1.5, () => {
       closeOpen()
       // 连着几次没对上，就再给看一眼
-      if (++misses >= 4 && !paused) {
+      if (++misses >= mercy(level) && !paused) {
         misses = 0
         reveal()
       }

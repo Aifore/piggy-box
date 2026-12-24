@@ -43,12 +43,16 @@ export interface Trip {
   place: PlaceId
   /**
    * light：看红绿灯；button：先按按钮，再等绿灯；
+   * quick：绿灯亮一会儿又会变红；rush：先按按钮，绿灯也只亮一会儿；
    * look：没有灯，先看左边再看右边；again：看完右边还要再看一次左边
    */
-  kind: 'light' | 'button' | 'look' | 'again'
+  kind: 'light' | 'button' | 'quick' | 'rush' | 'look' | 'again'
 }
 
 export type Side = 'left' | 'right'
+export const hasButton = (kind: Trip['kind']) => kind === 'button' || kind === 'rush'
+export const turnsRed = (kind: Trip['kind']) => kind === 'quick' || kind === 'rush'
+
 /** 没有灯的路口，依次看哪边 */
 export const looks = (kind: Trip['kind']): readonly Side[] =>
   kind === 'again' ? ['left', 'right', 'left'] : kind === 'look' ? ['left', 'right'] : []
@@ -60,7 +64,18 @@ const plans: PerLevel<Trip['kind'][]> = [
   ['light', 'again', 'button', 'again'],
   ['button', 'look', 'light', 'again', 'button'],
   ['light', 'again', 'button', 'again', 'button', 'again'],
+  ['quick', 'look', 'quick', 'again'],
+  ['quick', 'again', 'button', 'quick', 'look'],
+  ['rush', 'again', 'quick', 'look', 'rush'],
+  ['quick', 'again', 'rush', 'look', 'quick', 'again'],
+  ['rush', 'look', 'quick', 'again', 'rush', 'again'],
+  ['rush', 'again', 'quick', 'again', 'rush', 'quick'],
 ]
+
+/** 会变红的绿灯亮几秒 */
+export const greenFor = (level: number) => 6.5 - level * 0.3
+/** 没有灯的路口，前六关会指出下一边看哪里，后面要自己记住顺序 */
+export const pointsOut = (level: number) => level < 6
 
 export function makeRound(level: number, random: () => number = Math.random): Trip[] {
   const travellers = shuffle(animalIds, random)

@@ -4,6 +4,7 @@
   import { things } from '../../art/things'
   import { playSound, sayHello } from '../../lib/audio'
   import { atRest, centerOf, Drags, type DragItem } from '../../lib/drags'
+  import { patience } from '../../lib/levels.svelte'
   import { bloop, chug, fanfare, hum, pop, whistle } from '../../lib/synth'
   import { createReminder, createTimers, whileAwake } from '../../lib/timers.svelte'
   import Party from '../../shell/Party.svelte'
@@ -48,7 +49,7 @@
   const reminder = createReminder(later, (count) => {
     if (!answer || choices.some((c) => c.state === 'held')) return
     hint = count > 0
-  })
+  }, untrack(() => patience(level)))
 
   whileAwake(
     () => paused,
@@ -125,7 +126,7 @@
   }
 </script>
 
-<div class={['game', { many: choices.length > 3 }]} style="--n:{train.wagons.length}">
+<div class={['game', { many: choices.length > 3, crowd: choices.length > 4 }]} style="--n:{train.wagons.length}">
   <div class="track">
     {#key index}
       <div class={['train', { leaving }]}>
@@ -220,6 +221,15 @@
 
   .many {
     --size: min(18.5vw, 19vh, 170px);
+  }
+
+  .crowd {
+    --size: min(15vw, 19vh, 150px);
+  }
+
+  .crowd .tray {
+    gap: min(2vw, 30px);
+    padding: 12px min(2vw, 30px);
   }
 
   .track {
@@ -373,6 +383,10 @@
       --unit: min((100vw - 2 * var(--safe-left) - 176px) / (var(--n) + 1.35), 24vh, 170px);
       --size: min(20vw, 27vh, 200px);
       padding-top: calc(var(--safe-top) + 12px);
+    }
+
+    .crowd {
+      --size: min(15vw, 27vh, 180px);
     }
   }
 

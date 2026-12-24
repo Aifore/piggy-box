@@ -31,26 +31,26 @@
 
 <style>
   .levels {
-    --stone: min(27vw, 19vh, 190px);
+    --stone: min(25vw, 12.5vh, 170px);
     position: absolute;
     inset: 0;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 5vh;
+    gap: 3vh;
     padding: calc(var(--safe-top) + 80px) calc(var(--safe-right) + 12px) calc(var(--safe-bottom) + 14px)
       calc(var(--safe-left) + 12px);
   }
 
   .icon {
-    width: min(44vw, 24vh, 240px);
+    width: min(36vw, 16vh, 200px);
   }
 
   .stones {
     display: grid;
     grid-template-columns: repeat(3, var(--stone));
-    gap: min(3vh, 30px) min(4vw, 34px);
+    gap: min(2vh, 24px) min(5vw, 34px);
   }
 
   .stone {
@@ -80,7 +80,7 @@
   }
 
   b {
-    font-size: calc(var(--stone) * 0.5);
+    font-size: calc(var(--stone) * 0.46);
     line-height: 1.05;
     font-weight: 800;
     color: #fff;
@@ -90,6 +90,10 @@
 
   .dots {
     display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    /* 一排最多六个，多了排两排 */
+    max-width: calc(var(--stone) * 0.64);
     gap: calc(var(--stone) * 0.035);
   }
 
@@ -114,14 +118,18 @@
 
   @media (orientation: landscape) {
     .levels {
-      --stone: min(16vw, 32vh, 210px);
+      --stone: min(12.5vw, 25vh, 190px);
       flex-direction: row;
-      gap: 6vw;
+      gap: 5vw;
       padding-top: calc(var(--safe-top) + 14px);
     }
 
     .icon {
-      width: min(24vw, 50vh, 320px);
+      width: min(20vw, 44vh, 280px);
+    }
+
+    .stones {
+      grid-template-columns: repeat(4, var(--stone));
     }
   }
 

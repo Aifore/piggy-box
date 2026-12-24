@@ -153,12 +153,14 @@
   .friends b {
     display: flex;
     justify-content: center;
-    gap: 3px;
+    gap: 2px;
   }
 
   .friends i {
-    width: 9px;
-    height: 9px;
+    /* 要找好几次时，圆点缩小一点挤在一排 */
+    flex: 0 1 9px;
+    min-width: 0;
+    aspect-ratio: 1;
     border-radius: 50%;
     border: 2px solid #fff;
     background: #4a344033;

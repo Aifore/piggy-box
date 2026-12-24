@@ -21,15 +21,24 @@ export interface Patient {
   tools: CareId[]
 }
 
-/** needs：每位病人有几处不舒服；tools：药箱里有几样；kinds：一共会得几种毛病 */
-const plans: PerLevel<{ needs: number[]; tools: number; kinds: number }> = [
+/** needs：每位病人有几处不舒服；tools：药箱里有几样；kinds：一共会得几种毛病；brief：症状只露一会儿，要记住 */
+const plans: PerLevel<{ needs: number[]; tools: number; kinds: number; brief?: true }> = [
   { needs: [1, 1, 1], tools: 3, kinds: 5 },
   { needs: [1, 2, 2], tools: 4, kinds: 5 },
   { needs: [2, 2, 3], tools: 5, kinds: 5 },
   { needs: [2, 2, 3], tools: 6, kinds: 7 },
   { needs: [2, 3, 3, 3], tools: 6, kinds: 7 },
   { needs: [3, 3, 4, 4], tools: 6, kinds: 7 },
+  { needs: [3, 4, 4, 5], tools: 7, kinds: 7 },
+  { needs: [4, 4, 5, 5], tools: 7, kinds: 7 },
+  { needs: [4, 5, 5, 5, 6], tools: 7, kinds: 7 },
+  { needs: [2, 3, 3, 4], tools: 7, kinds: 7, brief: true },
+  { needs: [3, 4, 4, 5], tools: 7, kinds: 7, brief: true },
+  { needs: [4, 4, 5, 5, 6], tools: 7, kinds: 7, brief: true },
 ]
+
+/** 症状只露一会儿的关 */
+export const isBrief = (level: number) => plans[level].brief === true
 
 export function makeRound(level: number, random: () => number = Math.random): Patient[] {
   const { needs, tools, kinds } = plans[level]

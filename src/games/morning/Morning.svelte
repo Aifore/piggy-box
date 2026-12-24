@@ -4,6 +4,7 @@
   import brush from '../../art/things/brush.svg'
   import sponge from '../../art/things/sponge.svg'
   import { playSound } from '../../lib/audio'
+  import { patience } from '../../lib/levels.svelte'
   import { fanfare, pop } from '../../lib/synth'
   import Party from '../../shell/Party.svelte'
   import type { GameProps } from '../types'
@@ -28,6 +29,11 @@
     { x: 152, y: 334, r: 12 },
     { x: 246, y: 330, r: 12 },
     { x: 298, y: 232, r: 12 },
+    { x: 152, y: 200, r: 11 },
+    { x: 202, y: 238, r: 11 },
+    { x: 250, y: 203, r: 11 },
+    { x: 176, y: 304, r: 11 },
+    { x: 224, y: 306, r: 11 },
   ]
   const mud = [
     { x: 96, y: 66, r: 15 },
@@ -39,6 +45,9 @@
     { x: 222, y: 230, r: 14 },
     { x: 84, y: 150, r: 14 },
     { x: 176, y: 58, r: 14 },
+    { x: 126, y: 104, r: 12 },
+    { x: 180, y: 196, r: 13 },
+    { x: 218, y: 96, r: 12 },
   ]
 
   const guests = [
@@ -112,7 +121,7 @@
     {#snippet children(done)}<BigPig mood={done ? 'yay' : 'idle'} />{/snippet}
   </Scrub>
 {:else if scene === 'dress'}
-  <Dress {paused} hue={level * 60} {outfit} ondone={() => go('party')} />
+  <Dress {paused} seconds={patience(level)} hue={level * 60} {outfit} ondone={() => go('party')} />
 {:else}
   <Party friends={guests} onpoke={(i) => playSound(pop(i + 2))} {level} {...ending} />
 {/if}

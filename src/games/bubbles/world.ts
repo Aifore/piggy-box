@@ -59,6 +59,12 @@ export const plans: PerLevel<Plan> = [
   { kinds: 4, each: 3, pace: 1.2, size: 0.95, empty: 0.25 },
   { kinds: 6, each: 2, pace: 1.35, size: 0.88, empty: 0.35 },
   { kinds: 8, each: 2, pace: 1.5, size: 0.82, empty: 0.4 },
+  { kinds: 6, each: 3, pace: 1.65, size: 0.8, empty: 0.4 },
+  { kinds: 8, each: 3, pace: 1.8, size: 0.78, empty: 0.4 },
+  { kinds: 5, each: 4, pace: 1.95, size: 0.75, empty: 0.35 },
+  { kinds: 8, each: 3, pace: 2.1, size: 0.72, empty: 0.35 },
+  { kinds: 6, each: 4, pace: 2.25, size: 0.7, empty: 0.3 },
+  { kinds: 8, each: 4, pace: 2.4, size: 0.66, empty: 0.2 },
 ]
 
 export const COLORS = 5

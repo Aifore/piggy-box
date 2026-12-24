@@ -1,8 +1,8 @@
-/** 每个游戏都是六关，从易到难 */
-export const LEVELS = 6
+/** 每个游戏都是十二关，从易到难。后六关是给已经玩熟的孩子准备的 */
+export const LEVELS = 12
 
 /** 每一关一份安排。少写一关或多写一关，类型检查都通不过 */
-export type PerLevel<T> = readonly [T, T, T, T, T, T]
+export type PerLevel<T> = readonly [T, T, T, T, T, T, T, T, T, T, T, T]
 
 const KEY = 'piggy-box:levels'
 
@@ -39,4 +39,8 @@ export function suggestLevel(game: string) {
   return -1
 }
 
-export const levelName = (level: number) => `第${'一二三四五六'[level]}关`
+const numerals = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十', '十一', '十二']
+export const levelName = (level: number) => `第${numerals[level]}关`
+
+/** 孩子停下来几秒后提示。后面的关多留点时间自己想 */
+export const patience = (level: number) => (level < 6 ? 8 : level < 9 ? 12 : 16)

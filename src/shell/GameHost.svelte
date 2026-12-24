@@ -62,7 +62,7 @@
       {#if level === null}
         <path d="M7 24 24 9l17 15M12 21v18h24V21" />
       {:else}
-        <!-- 六个小格子，就是选关画面的样子 -->
+        <!-- 几个小格子，就是选关画面的样子 -->
         <g class="stones">
           {#each [10, 24, 38] as x}{#each [16, 32] as y}<rect x={x - 5} y={y - 5} width="10" height="10" rx="3" />{/each}{/each}
         </g>

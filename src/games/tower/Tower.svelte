@@ -3,6 +3,7 @@
   import { animals } from '../../art/animals'
   import { playSound, sayHello } from '../../lib/audio'
   import { atRest, centerOf, Drags, flyTo, type DragItem } from '../../lib/drags'
+  import { patience } from '../../lib/levels.svelte'
   import { bloop, calls, fanfare, hum, pop } from '../../lib/synth'
   import { createReminder, createTimers, whileAwake } from '../../lib/timers.svelte'
   import Party from '../../shell/Party.svelte'
@@ -16,7 +17,7 @@
     at: number
   }
 
-  const paints = ['#ec4141', '#ff8a26', '#ffd033', '#5cb856', '#4a9bee', '#b06fd8']
+  const paints = ['#ec4141', '#ff8a26', '#ffd033', '#5cb856', '#4a9bee', '#b06fd8', '#f27aa0', '#3fb8ae']
 
   const round = untrack(() => makeRound(level))
   let index = $state(0)
@@ -30,7 +31,9 @@
   const elements: HTMLElement[] = $state([])
 
   const task = $derived(round[index])
-  const rings = $derived(task.kind === 'rings')
+  const rings = $derived(task.kind === 'rings' || task.kind === 'flip')
+  /** 头尾先露出影子：排队，还有倒着套圈的时候 */
+  const ghosts = $derived(task.kind !== 'rings')
   const count = $derived(items.filter((item) => item.state === 'done').length)
   const complete = $derived(count === items.length)
 
@@ -42,7 +45,7 @@
   const reminder = createReminder(later, (times) => {
     if (complete || items.some((item) => item.state === 'held')) return
     hint = times > 0 || level === 0
-  })
+  }, untrack(() => patience(level)))
 
   whileAwake(
     () => paused,
@@ -135,7 +138,7 @@
       {#if rings}<b class="pole"></b>{/if}
       {#each task.sizes as size, at (size)}
         <span
-          class={['slot', { filled: at < count, next: at === count, ghost: !rings && at >= count && (at === 0 || at === items.length - 1) }]}
+          class={['slot', { filled: at < count, next: at === count, ghost: ghosts && at >= count && (at === 0 || at === items.length - 1) }]}
           style="--at:{at}"
           data-slot={at}
           bind:this={slots[at]}
@@ -259,7 +262,7 @@
     transition: visibility 0s 0.2s;
   }
 
-  /* 排队时，头尾两个位置先露出影子，一看就知道从小到大还是从大到小 */
+  /* 排队和倒着套圈时，头尾两个位置先露出影子，一看就知道从小到大还是从大到小 */
   .slot.ghost > :global(*) {
     visibility: visible;
     filter: brightness(0) opacity(0.22);

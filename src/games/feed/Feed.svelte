@@ -4,6 +4,7 @@
   import { colors, foods, type FoodId } from '../../art/foods'
   import { playSound } from '../../lib/audio'
   import { atRest, centerOf, Drags, flyTo, putBack, type DragItem } from '../../lib/drags'
+  import { patience } from '../../lib/levels.svelte'
   import { bloop, burp, calls, fanfare, hum, munch, pop } from '../../lib/synth'
   import { createTimers } from '../../lib/timers.svelte'
   import Party from '../../shell/Party.svelte'
@@ -17,7 +18,7 @@
   }
 
   /** 停下来几秒后提醒 */
-  const HINT_AFTER = 8
+  const HINT_AFTER = untrack(() => patience(level))
 
   const round = untrack(() => makeRound(level))
   let index = $state(0)
@@ -184,10 +185,10 @@
   }
 </script>
 
-<div class="game">
+<div class={['game', { full: items.length > 6 }]} style="--rows:{items.length > 6 ? 3 : 2}">
   <div class="wish" role="img" aria-label={askFor(wish)}>
     {#key index}
-      <span class={['slots', { many: wish.count > 3 }]}>
+      <span class={['slots', { many: wish.count > 3, crowd: wish.count > 5 }]}>
         {#if wish.kind === 'food'}<b>{wish.count}</b>{/if}
         {#each slotsOf(wish, fed) as { food, got }}
           <span class="slot">
@@ -232,7 +233,7 @@
 
 {#if party}
   <Party
-    friends={tasted.map((food) => foods[food])}
+    friends={tasted.slice(0, 8).map((food) => foods[food])}
     onpoke={() => playSound(munch)}
     {level}
     {...ending}
@@ -251,6 +252,11 @@
     padding: calc(var(--safe-top) + 12px) calc(var(--safe-right) + 12px) calc(var(--safe-bottom) + 14px)
       calc(var(--safe-left) + 12px);
     touch-action: none;
+  }
+
+  /* 摆满三排时食物小一点，给小猪留地方 */
+  .full {
+    --food: min(24vw, 11vh, 140px);
   }
 
   .wish {
@@ -303,6 +309,14 @@
     width: min(8vw, 10vh, 84px);
   }
 
+  .crowd .slot {
+    width: min(6vw, 9vh, 72px);
+  }
+
+  .crowd {
+    gap: 5px;
+  }
+
   .slot > * {
     display: block;
     width: 100%;
@@ -337,7 +351,7 @@
     gap: min(1.5vh, 14px) min(3vw, 22px);
     /* 食物有多有少，桌子大小保持不变，小猪就不会跟着忽大忽小 */
     width: calc(var(--food) * 3 + min(3vw, 22px) * 2 + 28px);
-    height: calc(var(--food) * 2 + min(1.5vh, 14px) + 24px);
+    height: calc(var(--food) * var(--rows) + min(1.5vh, 14px) * (var(--rows) - 1) + 24px);
     border-radius: 34px;
     background: #fff6e3;
     border: 6px solid #e9bd86;
@@ -394,6 +408,10 @@
       padding-right: calc(var(--safe-right) + 3vw);
     }
 
+    .full {
+      --food: min(12vw, 19vh, 150px);
+    }
+
     .wish {
       margin-left: 0;
       grid-area: 1 / 2;
@@ -415,6 +433,10 @@
 
     .many .slot {
       width: min(5vw, 12vh, 84px);
+    }
+
+    .crowd .slot {
+      width: min(4.2vw, 11vh, 72px);
     }
 
     .pig {

@@ -3,11 +3,12 @@
   import { MediaQuery } from 'svelte/reactivity'
   import { animals } from '../../art/animals'
   import { playSound } from '../../lib/audio'
+  import { patience } from '../../lib/levels.svelte'
   import { bloop, calls, fanfare, hum, pop, splash } from '../../lib/synth'
   import { createReminder, createTimers, whileAwake } from '../../lib/timers.svelte'
   import Party from '../../shell/Party.svelte'
   import type { GameProps } from '../types'
-  import { fishImage, fishName, makeRound, matches, wishName, type Kind } from './pond'
+  import { fishImage, fishName, makeRound, matches, paceOf, wants, wishName, type Kind } from './pond'
 
   let { paused, level, ...ending }: GameProps = $props()
 
@@ -25,6 +26,7 @@
   const DOWN = 0.35
   const UP = 0.8
   const EDGE = 0.2
+  const pace = untrack(() => paceOf(level))
 
   const portrait = new MediaQuery('orientation: portrait')
 
@@ -33,8 +35,8 @@
   let nextId = 0
   let school = $state<Fish[]>(stock(0))
   let caught = $state<Kind[]>([])
-  /** 这一题已经钓上来几条 */
-  let landed = $state(0)
+  /** 这一题已经钓上来的 */
+  let landed = $state<Kind[]>([])
   let wiggling = $state<number | null>(null)
   let hint = $state(false)
   let party = $state(false)
@@ -47,6 +49,15 @@
   let rod = $state({ x: 0, y: 0 })
 
   const wish = $derived(round[index])
+  /** 钓上来的，加上正在往上拉的 */
+  const taken = $derived([...landed, ...school.filter((fish) => fish.hooked)])
+  /** 要的鱼一条一条画出来，钓到的变淡 */
+  const icons = $derived(
+    wish.parts.flatMap((part) => {
+      const got = landed.filter((fish) => matches(part, fish)).length
+      return Array.from({ length: part.count }, (_, i) => ({ ...part, got: i < got }))
+    }),
+  )
   /** 竖屏鱼少的时候一条一行，其他时候两条一行 */
   const rows = $derived(
     portrait.current && wish.fish.length <= 4 ? wish.fish.length : Math.ceil(wish.fish.length / 2),
@@ -83,14 +94,14 @@
 
   const later = createTimers()
   const reminder = createReminder(later, (count) => {
-    if (landed >= wish.count) return
+    if (landed.length >= wish.count) return
     hint = count > 0
-  })
+  }, untrack(() => patience(level)))
 
   whileAwake(
     () => paused,
     () => {
-      if (!party && landed < wish.count) reminder.restart()
+      if (!party && landed.length < wish.count) reminder.restart()
     },
     () => reminder.stop(),
   )
@@ -113,7 +124,7 @@
         continue
       }
       const row = rowOf(fish)
-      const speed = 0.055 + (row % 3) * 0.012
+      const speed = (0.055 + (row % 3) * 0.012) * pace
       const span = 1 + EDGE * 2
       fish.x += direction(fish) * speed * seconds
       if (fish.x > 1 + EDGE) fish.x -= span
@@ -140,11 +151,10 @@
 
   function cast(fish: Fish) {
     if (paused || party || fish.hooked) return
-    const waiting = school.filter((f) => f.hooked).length
-    if (landed + waiting >= wish.count) return
+    if (taken.length >= wish.count) return
     hint = false
     reminder.restart()
-    if (!matches(wish, fish)) {
+    if (!wants(wish, fish, taken)) {
       playSound(hum)
       wiggling = fish.id
       later(0.6, () => (wiggling = null))
@@ -162,10 +172,10 @@
   function land(fish: Fish) {
     school = school.filter((f) => f.id !== fish.id)
     caught.push({ color: fish.color, big: fish.big })
-    landed++
+    landed.push({ color: fish.color, big: fish.big })
     mistakes = 0
     playSound(pop(caught.length))
-    if (landed < wish.count) {
+    if (landed.length < wish.count) {
       reminder.restart()
       return
     }
@@ -182,7 +192,7 @@
   function start(at: number) {
     index = at
     school = stock(at)
-    landed = 0
+    landed = []
     mistakes = 0
     hint = false
     if (!paused) reminder.restart()
@@ -204,14 +214,14 @@
       <path d="M14 168H350Q334 246 278 250H88Q32 246 14 168Z" fill="#e2683f" />
       <path d="M14 168H350L345 190H20Z" fill="#fff3e0" />
     </svg>
-    <div class="wish" role="img" aria-label="要钓{wishName(wish)}">
-      {#each { length: wish.count }, i}
-        <span class={{ got: i < landed }}>
-          {#if wish.color}
-            <img class={{ small: wish.big === false }} src={fishImage(wish.color)} alt="" draggable="false" />
+    <div class={['wish', { several: icons.length > 3 }]} role="img" aria-label="要钓{wishName(wish)}">
+      {#each icons as icon}
+        <span class={{ got: icon.got }}>
+          {#if icon.color}
+            <img class={{ small: icon.big === false }} src={fishImage(icon.color)} alt="" draggable="false" />
           {:else}
             <!-- 只看大小：画成影子，什么颜色都行 -->
-            <img class={['any', { small: !wish.big }]} src={fishImage('purple')} alt="" draggable="false" />
+            <img class={['any', { small: !icon.big }]} src={fishImage('purple')} alt="" draggable="false" />
           {/if}
         </span>
       {/each}
@@ -222,9 +232,9 @@
     <div class="wave"></div>
     {#each school as fish (fish.id)}
       <button
-        class={['fish', { hooked: fish.hooked, small: !fish.big, wiggle: wiggling === fish.id, hint: hint && matches(wish, fish) }]}
+        class={['fish', { hooked: fish.hooked, small: !fish.big, wiggle: wiggling === fish.id, hint: hint && !fish.hooked && wants(wish, fish, taken) }]}
         style="left:{fish.x * 100}%;top:{fish.y * 100}%"
-        data-right={matches(wish, fish)}
+        data-right={wants(wish, fish, taken)}
         aria-label={fishName(fish)}
         onpointerdown={() => cast(fish)}
         onclick={(event) => event.detail === 0 && cast(fish)}
@@ -323,6 +333,16 @@
   .wish span:nth-last-child(n + 3),
   .wish span:nth-last-child(n + 3) ~ span {
     width: min(15vw, 9.5vh, 100px);
+  }
+
+  /* 四五条时排成两列 */
+  .wish.several {
+    display: grid;
+    grid-template-columns: auto auto;
+  }
+
+  .wish.several span {
+    width: min(14vw, 11vh, 100px);
   }
 
   .wish img {

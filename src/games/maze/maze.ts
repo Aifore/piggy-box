@@ -9,7 +9,16 @@ export const sizes: PerLevel<readonly number[]> = [
   [6, 6, 6],
   [6, 7, 7],
   [7, 7, 8],
+  [8, 8, 9],
+  [7, 8, 8],
+  [8, 8, 9],
+  [8, 9, 10],
+  [9, 10, 10],
+  [10, 10, 11],
 ]
+
+/** 每个迷宫里有几颗星星。要先把星星都捡到，才能吃东西 */
+export const stars: PerLevel<number> = [0, 0, 0, 0, 0, 0, 0, 1, 2, 2, 3, 4]
 
 export interface Maze {
   /** 每边几格，格子按从左到右、从上到下编号 */
@@ -18,10 +27,12 @@ export interface Maze {
   goal: number
   /** 每一格能直接走到哪些格 */
   links: number[][]
+  /** 要先捡到的星星在哪些格 */
+  stars: number[]
 }
 
 /** 挖一个没有环的迷宫：任意两格之间只有一条路，不会绕圈 */
-export function makeMaze(size: number, random: () => number = Math.random): Maze {
+export function makeMaze(size: number, random: () => number = Math.random, count = 0): Maze {
   const links: number[][] = Array.from({ length: size * size }, () => [])
   const start = (size - 1) * size
   const seen = new Set([start])
@@ -41,7 +52,11 @@ export function makeMaze(size: number, random: () => number = Math.random): Maze
   // 吃的放在离小猪最远的地方
   const distance = distances(links, start)
   const goal = distance.indexOf(Math.max(...distance))
-  return { size, start, goal, links }
+  // 星星尽量放在死胡同里，要专门绕过去
+  const places = shuffle([...links.keys()], random)
+    .filter((cell) => cell !== start && cell !== goal)
+    .sort((a, b) => Math.min(links[a].length, 2) - Math.min(links[b].length, 2))
+  return { size, start, goal, links, stars: places.slice(0, count) }
 }
 
 export function around(cell: number, size: number): number[] {

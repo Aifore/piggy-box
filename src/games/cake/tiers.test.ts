@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { cakes, plant, settle, tierAt } from './tiers'
 
-test.each([1, 2, 3] as const)('%i 层：不管点哪里，装饰都落在蛋糕上，蜡烛都插在台面上', (layers) => {
+test.each([1, 2, 3, 4] as const)('%i 层：不管点哪里，装饰都落在蛋糕上，蜡烛都插在台面上', (layers) => {
   const tiers = cakes[layers]
   expect(tiers).toHaveLength(layers)
   for (let x = -50; x <= 450; x += 10) {
