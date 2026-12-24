@@ -7,6 +7,7 @@
     friends,
     onpoke,
     level,
+    levels = LEVELS,
     onfinish,
     onplay,
   }: {
@@ -16,6 +17,8 @@
     onpoke: (index: number) => void
     /** 下面几个和游戏收到的一样，原样传进来 */
     level: number
+    /** 这个游戏一共几关，和 game.ts 里的一样 */
+    levels?: number
     onfinish: () => void
     onplay: (level: number) => void
   } = $props()
@@ -57,7 +60,7 @@
         <text x="50" y="68">{level + 1}</text>
       </svg>
     </button>
-    <button class={['round forward', { none: level === LEVELS - 1 }]} onclick={() => onplay(level + 1)} aria-label="下一关">
+    <button class={['round forward', { none: level === levels - 1 }]} onclick={() => onplay(level + 1)} aria-label="下一关">
       <svg viewBox="0 0 48 48"><path d="M8 24h31M26 11l13 13-13 13" /></svg>
     </button>
   </div>

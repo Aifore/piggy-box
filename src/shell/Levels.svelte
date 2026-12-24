@@ -11,7 +11,7 @@
 <div class="levels">
   <img class="icon" src={game.icon} alt={game.name} draggable="false" />
   <div class="stones">
-    {#each { length: LEVELS }, level}
+    {#each { length: game.levels ?? LEVELS }, level}
       <button
         class={['stone', { done: isFinished(game.id, level), next: level === suggested }]}
         style="--color:{game.color};--i:{level}"

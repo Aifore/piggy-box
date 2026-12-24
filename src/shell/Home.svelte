@@ -57,8 +57,8 @@
     --gap: clamp(6px, 1.8vmin, 24px);
     --pig: clamp(54px, 13vmin, 120px);
     --room: calc(100vh - var(--safe-top) - var(--safe-bottom));
-    /* 竖屏四个一行，排五行。格子的高大约是宽的 1.11 倍 */
-    --tile: min((100vw - 32px - 3 * var(--gap)) / 4, (var(--room) - var(--pig) - 62px - 4 * var(--gap)) / 5.6, 230px);
+    /* 竖屏四个一行，排六行。格子的高大约是宽的 1.11 倍 */
+    --tile: min((100vw - 32px - 3 * var(--gap)) / 4, (var(--room) - var(--pig) - 62px - 5 * var(--gap)) / 6.7, 230px);
     position: absolute;
     inset: 0;
     display: grid;
@@ -127,17 +127,18 @@
     justify-self: end;
   }
 
-  /* 横屏：七个一行，排三行，最后一格是小猪和家长按钮 */
+  /* 横屏：八个一行，排三行，最后一格是小猪和家长按钮 */
   @media (orientation: landscape) {
     main {
-      --tile: min((100vw - 2 * var(--safe-left) - 36px - 6 * var(--gap)) / 7, (var(--room) - 126px - 2 * var(--gap)) / 3.4, 230px);
+      --tile: min((100vw - 2 * var(--safe-left) - 36px - 7 * var(--gap)) / 8, (var(--room) - 126px - 2 * var(--gap)) / 3.4, 230px);
     }
 
     .games {
-      grid-template-columns: repeat(7, var(--tile));
+      grid-template-columns: repeat(8, var(--tile));
     }
 
     .corner {
+      grid-column: 8;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -156,7 +157,7 @@
   /* 横着的手机太矮，标题让位给游戏 */
   @media (orientation: landscape) and (max-height: 480px) {
     main {
-      --tile: min((100vw - 2 * var(--safe-left) - 36px - 6 * var(--gap)) / 7, (var(--room) - 44px - 2 * var(--gap)) / 3.4);
+      --tile: min((100vw - 2 * var(--safe-left) - 36px - 7 * var(--gap)) / 8, (var(--room) - 44px - 2 * var(--gap)) / 3.4);
     }
 
     header {

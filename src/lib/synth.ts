@@ -289,6 +289,17 @@ export const cough: Sound = repeat(2, 0.26, (ctx, out, t) =>
   }),
 )
 
+/** 乌鸦“嘎”一声，傻乎乎的，不吓人 */
+export const caw: Sound = repeat(2, 0.24, (ctx, out, t) =>
+  voice(ctx, out, t, {
+    wave: 'sawtooth',
+    pitch: [[0, 420], [0.04, 520], [0.17, 330]],
+    filter: { type: 'bandpass', freq: [[0, 900], [0.05, 1500], [0.17, 900]], q: 2 },
+    tremolo: { rate: 38, depth: 0.5 },
+    volume: [[0, 0], [0.03, 0.8], [0.12, 0.6], [0.18, 0]],
+  }),
+)
+
 /** 小汽车嘀嘀 */
 export const honk: Sound = repeat(2, 0.2, (ctx, out, t) =>
   [494, 622].forEach((f) =>
