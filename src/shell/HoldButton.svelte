@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { onDestroy, type Snippet } from 'svelte'
+  import type { Snippet } from 'svelte'
+  import { createHold } from '../lib/hold.svelte'
 
   /** 要按住一会儿才生效的按钮，挡住孩子的随手一点 */
   let {
@@ -9,40 +10,10 @@
     children,
   }: { seconds?: number; label: string; onhold: () => void; children: Snippet } = $props()
 
-  let holding = $state(false)
-  let timer: ReturnType<typeof setTimeout> | undefined
-
-  function start() {
-    if (holding) return
-    holding = true
-    timer = setTimeout(() => {
-      holding = false
-      onhold()
-    }, seconds * 1000)
-  }
-
-  function cancel() {
-    clearTimeout(timer)
-    holding = false
-  }
-
-  onDestroy(cancel)
-
-  const isPress = (event: KeyboardEvent) => event.key === ' ' || event.key === 'Enter'
+  const hold = createHold(() => seconds, () => onhold())
 </script>
 
-<button
-  class={{ holding }}
-  style="--seconds:{seconds}s"
-  aria-label={label}
-  onpointerdown={start}
-  onpointerup={cancel}
-  onpointerleave={cancel}
-  onpointercancel={cancel}
-  onblur={cancel}
-  onkeydown={(event) => isPress(event) && start()}
-  onkeyup={(event) => isPress(event) && cancel()}
->
+<button class={{ holding: hold.holding }} style="--seconds:{seconds}s" aria-label={label} {...hold.on}>
   <span class="fill"></span>
   <span class="content">{@render children()}</span>
 </button>

@@ -451,6 +451,14 @@
     }
   }
 
+  /* 手机横屏：小猪几乎占满左边，往右让开角上的按钮 */
+  @media (orientation: landscape) and (max-height: 500px) {
+    .game {
+      column-gap: 1.5vw;
+      padding-left: calc(var(--safe-left) + 66px);
+    }
+  }
+
   @keyframes appear {
     from {
       transform: scale(0);

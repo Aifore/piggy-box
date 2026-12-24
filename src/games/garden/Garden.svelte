@@ -472,14 +472,14 @@
 
   .sign {
     position: absolute;
-    left: 24%;
-    top: 6%;
-    width: 52%;
+    left: 14%;
+    top: -6%;
+    width: 72%;
     aspect-ratio: 1;
-    padding: 5%;
+    padding: 4%;
     border-radius: 18%;
     background: #fff6e3;
-    border: 4px solid #c98b56;
+    border: 3px solid #c98b56;
     pointer-events: none;
   }
 
@@ -488,9 +488,9 @@
     content: '';
     position: absolute;
     left: 44%;
-    top: calc(100% + 4px);
+    top: calc(100% + 3px);
     width: 12%;
-    height: 32%;
+    height: 26%;
     background: #a8693d;
   }
 
@@ -588,7 +588,8 @@
 
   @media (orientation: landscape) {
     .game {
-      --plot: min((100vw - 180px) / max(var(--n), 4) - 10px, 30vh, 230px);
+      /* 一排摆开，尽量用满宽度，手机上牌子才看得清 */
+      --plot: min((100vw - 24px - var(--safe-left) - var(--safe-right)) / max(var(--n), 4) - 10px, 30vh, 230px);
       --tool: min(25vh, 170px);
     }
 
@@ -600,6 +601,7 @@
 
     .field {
       grid-template-columns: repeat(var(--n), var(--plot));
+      column-gap: 10px;
     }
   }
 

@@ -187,7 +187,14 @@
 <style>
   .game {
     /* 一格的宽度；圈圈的高度是宽度的三分之一 */
-    --cell: min(29vw, 154vh / (var(--n) + 1.4), 24vh, 240px);
+    --cell: min(
+      /* 托盘一排放得下三个 */
+      (100vw - 62px) / 3,
+      /* 柱子加上三排托盘，正好不超出屏幕 */
+      (100vh - 216px - var(--safe-top) - var(--safe-bottom)) / (var(--n) + 4.95) / 0.34,
+      24vh,
+      240px
+    );
     --ring: calc(var(--cell) * 0.34);
     position: absolute;
     inset: 0;

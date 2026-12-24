@@ -1,6 +1,7 @@
 <script lang="ts">
   import { isInstalled, isIOS } from '../lib/platform'
   import { pwa } from '../lib/pwa.svelte'
+  import { session } from '../lib/session.svelte'
   import { changeSettings, settings } from '../lib/settings.svelte'
 
   let { onclose }: { onclose: () => void } = $props()
@@ -32,13 +33,13 @@
         {#each limits as minutes (minutes)}
           <button
             aria-pressed={settings.limitMinutes === minutes}
-            onclick={() => changeSettings({ limitMinutes: minutes })}
+            onclick={() => session.setLimit(minutes)}
           >
             {minutes === 0 ? '不限' : `${minutes} 分钟`}
           </button>
         {/each}
       </div>
-      <p>到时间小猪会睡觉。休息 30 分钟后自动醒来，家长也可以长按唤醒。</p>
+      <p>改好后重新计时，到时间小猪会睡觉。休息 30 分钟后自动醒来，家长也可以长按唤醒。</p>
     </fieldset>
 
     <section>

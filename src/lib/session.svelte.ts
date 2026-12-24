@@ -1,5 +1,5 @@
 import { isUsedUp, play, settle, type PlayTime } from './playtime'
-import { settings } from './settings.svelte'
+import { changeSettings, settings } from './settings.svelte'
 
 const KEY = 'piggy-box:playtime'
 
@@ -22,6 +22,13 @@ class Session {
     const now = Date.now()
     if (playing && !this.asleep) this.#save(play(this.#time, now, elapsed))
     else this.#time = settle(this.#time, now)
+  }
+
+  /** 家长改了每次玩多久：从现在重新计时，否则之前玩的时间会让小猪马上睡着 */
+  setLimit(limitMinutes: number) {
+    if (limitMinutes === settings.limitMinutes) return
+    this.wake()
+    changeSettings({ limitMinutes })
   }
 
   /** 家长唤醒：重新计时 */
