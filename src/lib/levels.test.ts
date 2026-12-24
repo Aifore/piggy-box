@@ -14,5 +14,5 @@ test('推荐第一个没玩过的关，每个游戏分开记', () => {
 })
 
 test('每一关都有名字', () => {
-  for (let level = 0; level < LEVELS; level++) expect(levelName(level)).toMatch(/^第.关$/)
+  for (let level = 0; level < LEVELS; level++) expect(levelName(level)).toMatch(/^第[一二三四五六七八九十]{1,2}关$/)
 })

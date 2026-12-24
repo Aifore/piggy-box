@@ -8,7 +8,8 @@ export type VoiceId = AnimalId | InstrumentId
 
 export interface Question {
   kind: 'animal' | 'instrument'
-  answer: VoiceId
+  /** 门后面依次叫的，要按顺序找出来。前七关都只有一个 */
+  answers: VoiceId[]
   choices: VoiceId[]
 }
 
@@ -25,23 +26,31 @@ export function voiceOf(id: VoiceId): Sound {
   return (ctx, out, t) => [262, 330, 392].forEach((f, i) => play(f)(ctx, out, t + i * 0.42))
 }
 
-/** 每一局五六题：几个选项、猜动物还是乐器。all：声音相近的乐器也会出现 */
-const plans: PerLevel<{ choices: number; kinds: Question['kind'][]; all?: boolean }> = [
+/** 每一局五六题：几个选项、猜动物还是乐器。all：声音相近的乐器也会出现；row：连着叫几个 */
+const plans: PerLevel<{ choices: number; kinds: Question['kind'][]; all?: boolean; row?: number }> = [
   { choices: 2, kinds: ['animal', 'animal', 'animal', 'animal', 'animal'] },
   { choices: 3, kinds: ['animal', 'animal', 'instrument', 'animal', 'instrument'] },
   { choices: 4, kinds: ['animal', 'instrument', 'animal', 'instrument', 'animal'] },
   { choices: 4, kinds: ['instrument', 'instrument', 'animal', 'instrument', 'instrument'] },
   { choices: 6, kinds: ['animal', 'animal', 'instrument', 'animal', 'instrument', 'animal'], all: true },
   { choices: 6, kinds: ['instrument', 'animal', 'instrument', 'instrument', 'animal', 'instrument'], all: true },
+  { choices: 8, kinds: ['animal', 'instrument', 'animal', 'instrument', 'animal', 'instrument'], all: true },
+  { choices: 4, kinds: ['animal', 'animal', 'instrument', 'animal', 'instrument'], row: 2 },
+  { choices: 6, kinds: ['animal', 'instrument', 'animal', 'instrument', 'animal'], all: true, row: 2 },
+  { choices: 8, kinds: ['animal', 'instrument', 'animal', 'instrument', 'instrument'], all: true, row: 2 },
+  { choices: 6, kinds: ['animal', 'instrument', 'animal', 'instrument', 'animal'], all: true, row: 3 },
+  { choices: 8, kinds: ['animal', 'instrument', 'instrument', 'animal', 'instrument'], all: true, row: 3 },
 ]
 
 export function makeRound(level: number, random: () => number = Math.random): Question[] {
-  const { choices, kinds, all } = plans[level]
+  const { choices, kinds, all, row = 1 } = plans[level]
   const pools = { animal: shuffle(animalIds, random), instrument: shuffle(all ? allInstruments : distinct, random) }
   const next = { animal: 0, instrument: 0 }
   return kinds.map((kind) => {
-    const answer: VoiceId = pools[kind][next[kind]++]
-    const others = shuffle<VoiceId>(pools[kind], random).filter((id) => id !== answer)
-    return { kind, answer, choices: shuffle([answer, ...others.slice(0, choices - 1)], random) }
+    // 轮着来，一题里不会重复
+    const pool: VoiceId[] = pools[kind]
+    const answers = Array.from({ length: row }, () => pool[next[kind]++ % pool.length])
+    const others = shuffle(pool, random).filter((id) => !answers.includes(id))
+    return { kind, answers, choices: shuffle([...answers, ...others.slice(0, choices - row)], random) }
   })
 }

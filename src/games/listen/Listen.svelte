@@ -2,6 +2,7 @@
   import { untrack } from 'svelte'
   import { playSound } from '../../lib/audio'
   import { settings } from '../../lib/settings.svelte'
+  import { patience } from '../../lib/levels.svelte'
   import { fanfare, hum, pop, swoosh } from '../../lib/synth'
   import { createReminder, createTimers, whileAwake } from '../../lib/timers.svelte'
   import Party from '../../shell/Party.svelte'
@@ -23,7 +24,12 @@
   let mistakes = 0
 
   const question = $derived(round[index])
-  const answer = $derived(voiceArt[question.answer])
+  /** 连着叫几个时，已经按顺序找对了几个 */
+  let heard = $state(0)
+  /** 现在要找的是哪个；都找到了就停在最后一个 */
+  const wanted = $derived(question.answers[Math.min(heard, question.answers.length - 1)])
+  const answer = $derived(voiceArt[wanted])
+  const guests = $derived([...new Set(round.flatMap((q) => q.answers))].slice(0, 8))
   /** 关掉音效时听不见，就直接看影子猜 */
   const shadow = $derived(peeking || !settings.sound)
 
@@ -34,17 +40,22 @@
       if (count > 0) peeking = true
       call()
     },
-    9,
+    untrack(() => patience(level)) + 1,
   )
+
+  /** 连着叫时隔几秒 */
+  const GAP = 1.5
+  /** 门后面的从头到尾各叫一声 */
+  const sing = () => question.answers.forEach((id, i) => playSound(voiceOf(id), i * GAP))
 
   let callTimer: ReturnType<typeof setTimeout> | undefined
   function call(delay = 0) {
     clearTimeout(callTimer)
     callTimer = later(delay, () => {
       if (paused || found) return
-      playSound(voiceOf(question.answer))
+      sing()
       calling = true
-      callTimer = later(1.4, () => (calling = false))
+      callTimer = later(GAP * question.answers.length, () => (calling = false))
     })
   }
 
@@ -67,7 +78,7 @@
   function knock() {
     if (paused || party) return
     if (found) {
-      playSound(voiceOf(question.answer))
+      sing()
       return
     }
     call()
@@ -76,9 +87,11 @@
 
   function choose(id: VoiceId) {
     if (paused || found || party) return
+    // 已经找到的不用再点
+    if (question.answers.indexOf(id) >= 0 && question.answers.indexOf(id) < heard) return
     clearTimeout(callTimer)
     calling = false
-    if (id !== question.answer) {
+    if (id !== wanted) {
       // 让孩子听听两种声音有什么不一样
       playSound(hum)
       shaking = id
@@ -86,6 +99,14 @@
       later(0.7, () => shaking === null && !found && playSound(voiceOf(id)))
       call(2.6)
       if (++mistakes >= 2) peeking = true
+      reminder.restart()
+      return
+    }
+    heard++
+    mistakes = 0
+    if (heard < question.answers.length) {
+      peeking = false
+      playSound(pop(heard * 2))
       reminder.restart()
       return
     }
@@ -101,9 +122,13 @@
       })
   }
 
+  /** 屋顶上第几个圆的位置 */
+  const seat = (i: number) => 200 + (i - (question.answers.length - 1) / 2) * 62
+
   function start(at: number) {
     index = at
     found = false
+    heard = 0
     peeking = false
     mistakes = 0
     playSound(pop(at))
@@ -111,12 +136,12 @@
   }
 </script>
 
-<div class={['game', { many: question.choices.length > 4 }]}>
+<div class={['game', { many: question.choices.length > 4, crowd: question.choices.length > 6 }]}>
   {#key index}
     <button
       class={['barn', { found, calling, shadow }]}
       aria-label="再听一遍"
-      data-answer={question.answer}
+      data-answer={wanted}
       onpointerdown={knock}
       onclick={(event) => event.detail === 0 && knock()}
     >
@@ -126,6 +151,17 @@
         <path d="M66 176H334M66 216H334M66 256H334M66 296H334" stroke="#cf5830" stroke-width="5" />
         <path d="M24 164 200 26 376 164" fill="none" stroke="#fff3e0" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" />
         <rect x="96" y="138" width="208" height="206" rx="8" fill="#5a3a48" />
+        {#if question.answers.length > 1}
+          <!-- 屋顶上几个圆，找对一个亮一个 -->
+          {#each question.answers as id, i (id)}
+            <circle cx={seat(i)} cy="100" r="28" fill={i < heard ? '#fff3b8' : '#ffffffb3'} />
+            {#if i < heard}
+              <image class="heard" href={voiceArt[id].image} x={seat(i) - 22} y="78" width="44" height="44" />
+            {:else}
+              <text x={seat(i)} y="112" text-anchor="middle" font-size="34" font-weight="800" fill="#e2683f">{i + 1}</text>
+            {/if}
+          {/each}
+        {/if}
         <image class="who" href={answer.image} x="110" y="152" width="180" height="180" />
         <g class="door left"><rect x="92" y="134" width="108" height="212" rx="7" fill="#c98b56" /><path d="M100 146 192 334M192 146 100 334" stroke="#a8693d" stroke-width="11" /><rect x="92" y="134" width="108" height="212" rx="7" fill="none" stroke="#a8693d" stroke-width="11" /></g>
         <g class="door right"><rect x="200" y="134" width="108" height="212" rx="7" fill="#c98b56" /><path d="M208 146 300 334M300 146 208 334" stroke="#a8693d" stroke-width="11" /><rect x="200" y="134" width="108" height="212" rx="7" fill="none" stroke="#a8693d" stroke-width="11" /></g>
@@ -147,7 +183,7 @@
     <div class="cards">
       {#each question.choices as id, i (id)}
         <button
-          class={['card', { shaking: shaking === id, right: found && id === question.answer, faded: found && id !== question.answer }]}
+          class={['card', { shaking: shaking === id, right: question.answers.slice(0, heard).includes(id), faded: found && !question.answers.includes(id) }]}
           style="--i:{i}"
           data-choice={id}
           aria-label={voiceArt[id].name}
@@ -162,8 +198,8 @@
 
 {#if party}
   <Party
-    friends={round.map((q) => voiceArt[q.answer])}
-    onpoke={(i) => playSound(voiceOf(round[i].answer))}
+    friends={guests.map((id) => voiceArt[id])}
+    onpoke={(i) => playSound(voiceOf(guests[i]))}
     {level}
     {...ending}
   />
@@ -270,6 +306,15 @@
     gap: min(2.4vh, 22px) min(3vw, 22px);
   }
 
+  .crowd {
+    --card: min(21vw, 17vh, 170px);
+  }
+
+  .crowd .cards {
+    grid-template-columns: repeat(4, var(--card));
+    gap: min(2.4vh, 22px) min(2vw, 18px);
+  }
+
   .card {
     width: var(--card);
     height: var(--card);
@@ -325,6 +370,10 @@
 
     .many {
       --card: min(14.5vw, 36vh, 230px);
+    }
+
+    .crowd {
+      --card: min(11.5vw, 36vh, 190px);
     }
 
     .many .barn {

@@ -10,11 +10,14 @@
 
   let {
     paused,
+    seconds,
     hue,
     outfit,
     ondone,
   }: {
     paused: boolean
+    /** 停下来几秒后提示 */
+    seconds: number
     /** 每一关衣服换个颜色 */
     hue: number
     outfit: Outfit
@@ -25,7 +28,7 @@
     id: ClothesId | FoodId
   }
 
-  const { weather, wear: needed, inOrder, rack } = untrack(() => outfit)
+  const { weather, wear: needed, inOrder, card, memory, rack } = untrack(() => outfit)
   let items = $state<Item[]>(rack.map((id) => ({ id, ...atRest() })))
   let mood = $state<Mood>('idle')
   let hint = $state<Item['id'] | null>(null)
@@ -41,7 +44,18 @@
   const later = createTimers()
   const reminder = createReminder(later, () => {
     if (next) hint = next
-  })
+  }, untrack(() => seconds))
+
+  /** 顺序卡片是不是正面朝上 */
+  let open = $state(true)
+  let closing: ReturnType<typeof setTimeout> | undefined
+  function show(seconds: number) {
+    if (!memory) return
+    open = true
+    clearTimeout(closing)
+    closing = later(seconds, () => (open = false))
+  }
+  show(6)
 
   whileAwake(
     () => paused,
@@ -151,17 +165,26 @@
 
 {#if inOrder}
   <!-- 从左到右，一件一件穿 -->
-  <div class="turns" role="img" aria-label="按顺序穿：{needed.map((id) => wardrobe[id].name).join('、')}">
-    {#each needed as id (id)}
-      <img
-        class={{ worn: worn.includes(id), next: id === next }}
-        src={wardrobe[id].image}
-        alt=""
-        draggable="false"
-        style="filter: hue-rotate({hue}deg)"
-      />
+  <button
+    class="turns"
+    aria-label="按顺序穿：{card.map((id) => wardrobe[id].name).join('、')}"
+    onclick={() => !paused && show(2)}
+  >
+    {#each card as id (id)}
+      {#if open || worn.includes(id)}
+        <!-- 要看天气或者要记住时，不指出下一件 -->
+        <img
+          class={{ worn: worn.includes(id), next: id === next && !weather && !memory, plain: weather || memory }}
+          src={wardrobe[id].image}
+          alt=""
+          draggable="false"
+          style="filter: hue-rotate({hue}deg)"
+        />
+      {:else}
+        <span class="covered">?</span>
+      {/if}
     {/each}
-  </div>
+  </button>
 {/if}
 
 <div class={['dress', { ordered: inOrder }]}>
@@ -247,6 +270,7 @@
 
   .turns {
     position: absolute;
+    z-index: 1;
     top: calc(var(--safe-top) + 10px);
     right: calc(var(--safe-right) + 12px);
     display: flex;
@@ -263,6 +287,22 @@
     object-fit: contain;
     opacity: 0.45;
     transition: opacity 0.3s;
+  }
+
+  .turns .plain {
+    opacity: 1;
+  }
+
+  .turns .covered {
+    display: grid;
+    place-items: center;
+    width: clamp(40px, 7.5vmin, 76px);
+    aspect-ratio: 1;
+    border-radius: 26%;
+    background: #ffd76b;
+    color: #fff;
+    font-size: clamp(26px, 5vmin, 50px);
+    font-weight: 800;
   }
 
   .turns .worn {

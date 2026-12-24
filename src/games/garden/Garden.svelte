@@ -3,6 +3,7 @@
   import { foods, type FoodId } from '../../art/foods'
   import { playSound } from '../../lib/audio'
   import { atRest, centerOf, Drags, type DragItem } from '../../lib/drags'
+  import { patience } from '../../lib/levels.svelte'
   import { bloop, fanfare, hum, pop, sprinkle, swoosh, twinkle } from '../../lib/synth'
   import { createReminder, createTimers, whileAwake } from '../../lib/timers.svelte'
   import Party from '../../shell/Party.svelte'
@@ -42,7 +43,7 @@
     plots.findIndex((plot) => plot.stage === 0 && (plot.sign === null || plot.sign === food))
 
   const later = createTimers()
-  const reminder = createReminder(later, () => (hint = true))
+  const reminder = createReminder(later, () => (hint = true), untrack(() => patience(level)))
 
   function enter(next: Step) {
     step = next
@@ -233,7 +234,7 @@
   }
 </script>
 
-<div class={['game', step]} style="--n:{plots.length};--columns:{plots.length === 4 ? 2 : 3}">
+<div class={['game', step]} style="--n:{plots.length};--columns:{plots.length === 4 ? 2 : plots.length > 6 ? 4 : 3};--seeds:{packets.length}">
   <div class="sky">
     <svg class={['sunny', { out: step === 'grow' || step === 'bugs' || step === 'pick' }]} viewBox="0 0 200 200" aria-hidden="true">
       <g class="rays" stroke="#ffc53d" stroke-width="13" stroke-linecap="round">
@@ -278,7 +279,7 @@
       >
         <Plant food={plot.food} stage={plot.stage} />
         {#if plot.sign && plot.stage < 2}
-          <span class="sign"><img src={foods[plot.sign].image} alt="" draggable="false" /></span>
+          <span class={['sign', { shadow: round.shadow }]}><img src={foods[plot.sign].image} alt="" draggable="false" /></span>
         {/if}
         {#if plot.bug && step === 'bugs'}
           <!-- 毛毛虫 -->
@@ -368,8 +369,9 @@
 
 <style>
   .game {
-    --plot: min(29vw, 19vh, 210px);
-    --tool: min(25vw, 15vh, 150px);
+    --plot: min(88vw / var(--columns), 19vh, 210px);
+    /* 种子多的时候小一点，一排放得下 */
+    --tool: min(25vw, 15vh, 150px, 92vw / var(--seeds));
     position: absolute;
     inset: 0;
     display: flex;
@@ -497,6 +499,10 @@
     width: 100%;
   }
 
+  .sign.shadow img {
+    filter: brightness(0) opacity(0.6);
+  }
+
   .bug {
     position: absolute;
     left: 18%;
@@ -512,7 +518,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: min(6vw, 44px);
+    gap: min(16vw / var(--seeds), 44px);
   }
 
   .tool {

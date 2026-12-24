@@ -42,11 +42,13 @@ test('两种食物各要几个：吃够一种就不再要，气泡里分开亮',
   expect(accepts(wish, 'corn', ['apple', 'apple'])).toBe(true)
   expect(slotsOf(wish, ['corn']).map((slot) => slot.got)).toEqual([false, false, true])
   for (const { wish } of rounds.flat())
-    if (wish.kind === 'pair') expect(wish.parts[0].food).not.toBe(wish.parts[1].food)
+    if (wish.kind === 'pair') expect(new Set(wish.parts.map((part) => part.food)).size).toBe(wish.parts.length)
 })
 
 test('名字里用对“两”和量词', () => {
   const carrots = { kind: 'food', food: 'carrot', count: 2 } as const
+  const three = [{ food: 'apple', count: 1 }, { food: 'corn', count: 6 }, { food: 'carrot', count: 2 }] as const
+  expect(askFor({ kind: 'pair', parts: three, count: 9 })).toBe('小猪想吃一个苹果、六根玉米和两根胡萝卜！')
   expect(askFor(carrots)).toBe('小猪想吃两根胡萝卜！')
   expect(askFor({ kind: 'color', color: 'red', count: 1 })).toBe('小猪想吃红色的！')
 })

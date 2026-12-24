@@ -16,7 +16,7 @@
     ondone,
   }: {
     paused: boolean
-    layers: 1 | 2 | 3
+    layers: 1 | 2 | 3 | 4
     /** 小动物点的样子，null 就自由发挥 */
     order: Order | null
     /** 点蛋糕的小动物 */
@@ -25,6 +25,8 @@
   } = $props()
 
   const tiers = $derived(cakes[layers])
+  /** 点单卡片很长，蛋糕靠下放，不被挡住 */
+  const long = $derived((order?.toppings.length ?? 0) > 1)
 
   const candlePaints = ['#6cb8ff', '#ff8fb1', '#7ddc7a', '#ffc24d', '#b79bff']
   const MOST = 40
@@ -164,6 +166,7 @@
     class="cake"
     bind:this={board}
     viewBox="0 0 400 430"
+    preserveAspectRatio={long ? 'xMidYMax' : 'xMidYMid'}
     role="application"
     aria-label="蛋糕"
     data-placed={placed.length}
@@ -219,18 +222,18 @@
 
   {#if order && !singing && !blown}
     <!-- 点单的小卡片，照着做 -->
-    <div class="order" role="img" aria-label="{animals[guest].name}点的蛋糕：{describe(order)}">
+    <div class={['order', { long }]} role="img" aria-label="{animals[guest].name}点的蛋糕：{describe(order)}">
       <span class="what">
         <img src={animals[guest].image} alt="" draggable="false" />
         <svg viewBox="{tiers[0].x - 8} {tiers[layers - 1].y - 10} {tiers[0].width + 16} {392 - tiers[layers - 1].y}">
           {#each tiers as tier, i (i)}{@render layer(tier, order.creams[i], i)}{/each}
         </svg>
       </span>
-      {#if order.topping}
+      {#each order.toppings as { id, count } (id)}
         <span class="count">
-          {#each { length: order.toppings }}<img src={toppings[order.topping].image} alt="" draggable="false" />{/each}
+          {#each { length: count }}<img src={toppings[id].image} alt="" draggable="false" />{/each}
         </span>
-      {/if}
+      {/each}
       {#if order.candles}
         <span class="count">
           {#each { length: order.candles }}
@@ -384,6 +387,15 @@
     height: min(4.4vh, 38px);
   }
 
+  .long .what > * {
+    max-height: 11vh;
+  }
+
+  .long .count > * {
+    flex-basis: 15%;
+    height: min(3vh, 30px);
+  }
+
   .tools {
     display: grid;
     grid-template-columns: repeat(5, var(--tool));
@@ -461,6 +473,19 @@
 
     .tools {
       grid-template-columns: repeat(2, var(--tool));
+    }
+
+    /* 横着的手机矮，点单卡片宽一点才看得清 */
+    .order.long {
+      width: min(21vw, 230px);
+    }
+
+    .long .what > * {
+      max-height: 16vh;
+    }
+
+    .long .count > * {
+      height: clamp(17px, 3vh, 30px);
     }
   }
 

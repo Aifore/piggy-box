@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { makeRound, outline, SIDE, toPath } from './jigsaw'
 
-const sizes = [[2, 1], [2, 2], [3, 2], [3, 3], [4, 3], [4, 4]]
+const sizes = [[2, 1], [2, 2], [3, 2], [3, 3], [4, 3], [4, 4], [5, 4], [5, 5], [6, 5], [6, 6]]
 
 test('相邻两块的边完全重合，四周是直的', () => {
   for (const [columns, rows] of sizes)

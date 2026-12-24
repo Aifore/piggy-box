@@ -5,8 +5,8 @@ export interface Tier {
   height: number
 }
 
-/** 一层、两层、三层的蛋糕，从下到上。画面是 400×430 */
-export const cakes: Record<1 | 2 | 3, readonly Tier[]> = {
+/** 一层到四层的蛋糕，从下到上。画面是 400×430 */
+export const cakes: Record<1 | 2 | 3 | 4, readonly Tier[]> = {
   1: [{ x: 62, y: 216, width: 276, height: 164 }],
   2: [
     { x: 48, y: 250, width: 304, height: 130 },
@@ -16,6 +16,12 @@ export const cakes: Record<1 | 2 | 3, readonly Tier[]> = {
     { x: 48, y: 268, width: 304, height: 112 },
     { x: 98, y: 172, width: 204, height: 98 },
     { x: 144, y: 92, width: 112, height: 82 },
+  ],
+  4: [
+    { x: 40, y: 292, width: 320, height: 88 },
+    { x: 82, y: 208, width: 236, height: 86 },
+    { x: 118, y: 130, width: 164, height: 80 },
+    { x: 150, y: 56, width: 100, height: 76 },
   ],
 }
 

@@ -163,6 +163,33 @@ export const figures = {
     front:
       '<g fill="#ffd84a"><circle cx="296" cy="112" r="27"/><circle cx="104" cy="112" r="27"/></g><g fill="#ff9fbd"><circle cx="268" cy="288" r="22"/><circle cx="132" cy="288" r="22"/></g><path d="M200 118Q196 70 168 62M200 118Q204 70 232 62" fill="none" stroke="#4a3440" stroke-width="8" stroke-linecap="round"/><rect x="183" y="112" width="34" height="164" rx="17" fill="#6b4a9e"/>',
   },
+  cactus: {
+    name: '仙人掌',
+    points: [[200, 38], [255, 100], [280, 185], [360, 165], [350, 260], [250, 280], [245, 362], [155, 362], [150, 280], [50, 260], [40, 165], [120, 185], [145, 100]],
+    fill: '#5cb856',
+    back: '<path d="M200 60 176 20M200 60 224 20M200 60V12" stroke="#ff8fb1" stroke-width="15" stroke-linecap="round"/>',
+    front: `<path d="M132 318H268L250 384H150Z" fill="#e2683f"/><path d="M124 306H276V330H124Z" fill="#c9532c"/>${face(200, 180, 28)}<g stroke="#e4f7c8" stroke-width="7" stroke-linecap="round"><path d="M72 208v16M328 208v16M200 92v16M176 256v16M228 256v16"/></g>`,
+  },
+  turtle: {
+    name: '小乌龟',
+    points: [[200, 38], [240, 110], [335, 80], [320, 165], [355, 245], [335, 330], [255, 300], [200, 362], [145, 300], [65, 330], [45, 245], [80, 165], [65, 80], [160, 110]],
+    fill: '#8ed16f',
+    front:
+      '<circle cx="200" cy="210" r="104" fill="#a8693d"/><path d="M200 142 258 176V244L200 278 142 244V176Z" fill="#d79a56"/><path d="M200 142V106M258 176 290 158M258 244 290 262M200 278V314M142 244 110 262M142 176 110 158" stroke="#d79a56" stroke-width="10"/><g fill="#3b2b33"><circle cx="186" cy="76" r="7"/><circle cx="214" cy="76" r="7"/></g>',
+  },
+  robot: {
+    name: '机器人',
+    points: [[200, 36], [282, 36], [282, 120], [364, 120], [364, 204], [282, 204], [282, 284], [282, 364], [200, 300], [118, 364], [118, 284], [118, 204], [36, 204], [36, 120], [118, 120], [118, 36]],
+    fill: '#8fb4d9',
+    front: `<rect x="134" y="50" width="132" height="84" rx="16" fill="#dff3ff"/>${face(200, 82, 34)}<rect x="146" y="160" width="108" height="92" rx="14" fill="#5b86b5"/><g><circle cx="174" cy="188" r="12" fill="#ff5a4d"/><circle cx="226" cy="188" r="12" fill="#ffd033"/><rect x="164" y="216" width="72" height="16" rx="8" fill="#7ddc7a"/></g><g fill="#ffd033"><circle cx="58" cy="162" r="15"/><circle cx="342" cy="162" r="15"/></g>`,
+  },
+  palace: {
+    name: '大宫殿',
+    points: [[36, 364], [36, 282], [36, 200], [118, 200], [118, 118], [118, 36], [200, 36], [282, 36], [282, 118], [282, 200], [364, 200], [364, 282], [364, 364], [282, 364], [200, 282], [118, 364]],
+    fill: '#ffb3c4',
+    front:
+      '<path d="M118 364 200 282 282 364Z" fill="#8c4a6b"/><path d="M106 44H294V70H106ZM26 206H118V230H26ZM282 206H374V230H282Z" fill="#e2683f"/><g fill="#fff3b8"><rect x="146" y="98" width="34" height="54" rx="17"/><rect x="220" y="98" width="34" height="54" rx="17"/><rect x="58" y="258" width="34" height="50" rx="17"/><rect x="308" y="258" width="34" height="50" rx="17"/></g><path d="M200 262c-34-24-24-50 0-30 24-20 34 6 0 30Z" fill="#ec4141"/>',
+  },
 } as const satisfies Record<string, Figure>
 
 export type FigureId = keyof typeof figures
@@ -184,7 +211,38 @@ const sizes: PerLevel<readonly (readonly [least: number, most: number])[]> = [
   [[8, 8], [9, 10], [11, 11]],
   [[9, 10], [11, 11], [12, 14]],
   [[11, 11], [12, 14], [12, 14]],
+  [[12, 14], [12, 14], [16, 16]],
+  [[11, 11], [12, 14], [16, 16]],
+  [[8, 8], [9, 10], [11, 11]],
+  [[11, 11], [12, 14], [16, 16]],
+  [[9, 10], [11, 11], [12, 14]],
+  [[12, 14], [16, 16], [16, 16]],
 ]
+
+/** 第一颗星星上写几，后面每颗加几。down：倒着数，数到 1 */
+const counting: PerLevel<{ from: number; step: number } | 'down'> = [
+  { from: 1, step: 1 },
+  { from: 1, step: 1 },
+  { from: 1, step: 1 },
+  { from: 1, step: 1 },
+  { from: 1, step: 1 },
+  { from: 1, step: 1 },
+  { from: 1, step: 1 },
+  { from: 6, step: 1 },
+  'down',
+  'down',
+  { from: 2, step: 2 },
+  { from: 2, step: 2 },
+]
+
+/** 不是从 1 开始往上数的关，要告诉孩子从哪颗开始 */
+export const fromOne = (level: number) => numbersOf(level, 2)[0] === 1
+
+/** 每颗星星上写的数，按连线的顺序 */
+export function numbersOf(level: number, count: number): number[] {
+  const rule = counting[level]
+  return Array.from({ length: count }, (_, i) => (rule === 'down' ? count - i : rule.from + i * rule.step))
+}
 
 export function makeRound(
   level: number,

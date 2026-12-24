@@ -21,7 +21,16 @@ const sizes: PerLevel<readonly (readonly [columns: number, rows: number])[]> = [
   [[3, 3], [3, 3], [4, 3]],
   [[3, 3], [4, 3], [4, 3]],
   [[4, 3], [4, 3], [4, 4]],
+  [[4, 4], [4, 4], [5, 4]],
+  [[4, 4], [5, 4], [5, 4]],
+  [[5, 4], [5, 4], [5, 5]],
+  [[5, 4], [5, 5], [5, 5]],
+  [[5, 5], [5, 5], [6, 5]],
+  [[5, 5], [6, 5], [6, 6]],
 ]
+
+/** 画板上垫着的原图有多淡。最后三关几乎看不见，要靠图案自己找 */
+export const ghost = (level: number) => (level < 6 ? 0.28 : level < 9 ? 0.18 : 0.07)
 
 export function makeRound(
   level: number,

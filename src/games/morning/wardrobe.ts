@@ -36,17 +36,25 @@ interface Plan {
   clothes: readonly ClothesId[]
   /** 混进几样不能穿的，逗孩子笑 */
   jokes: number
-  /** weather：看天气选；order：照着卡片，一件一件按顺序穿 */
-  rule?: 'weather' | 'order'
+  /** 看天气选 */
+  weather?: true
+  /** 照着卡片，一件一件按顺序穿。memory：卡片看一会儿就翻过去，要记住 */
+  order?: 'show' | 'memory'
 }
 
 export const plans: PerLevel<Plan> = [
   { stains: 5, mud: 4, clothes: ['shirt', 'scarf', 'hat'], jokes: 0 },
   { stains: 7, mud: 6, clothes: clothesIds, jokes: 1 },
   { stains: 9, mud: 8, clothes: clothesIds, jokes: 2 },
-  { stains: 7, mud: 6, clothes: clothesIds, jokes: 0, rule: 'weather' },
-  { stains: 9, mud: 8, clothes: clothesIds, jokes: 2, rule: 'weather' },
-  { stains: 10, mud: 9, clothes: clothesIds, jokes: 1, rule: 'order' },
+  { stains: 7, mud: 6, clothes: clothesIds, jokes: 0, weather: true },
+  { stains: 9, mud: 8, clothes: clothesIds, jokes: 2, weather: true },
+  { stains: 10, mud: 9, clothes: clothesIds, jokes: 1, order: 'show' },
+  { stains: 11, mud: 10, clothes: clothesIds, jokes: 2, order: 'show' },
+  { stains: 12, mud: 10, clothes: clothesIds, jokes: 0, order: 'memory' },
+  { stains: 13, mud: 11, clothes: clothesIds, jokes: 1, weather: true, order: 'show' },
+  { stains: 14, mud: 11, clothes: clothesIds, jokes: 2, order: 'memory' },
+  { stains: 15, mud: 12, clothes: clothesIds, jokes: 2, weather: true, order: 'show' },
+  { stains: 15, mud: 12, clothes: clothesIds, jokes: 2, weather: true, order: 'memory' },
 ]
 
 export interface Outfit {
@@ -54,18 +62,27 @@ export interface Outfit {
   /** 要穿的，inOrder 时必须按这个顺序 */
   wear: ClothesId[]
   inOrder: boolean
+  /** 顺序卡片上画的。看天气的时候也有今天不该穿的，要自己跳过去 */
+  card: ClothesId[]
+  /** 卡片看一会儿就翻过去 */
+  memory: boolean
   /** 架子上挂着的，包括不该穿的 */
   rack: (ClothesId | FoodId)[]
 }
 
 export function makeOutfit(level: number, random: () => number = Math.random): Outfit {
-  const { clothes, jokes, rule } = plans[level]
-  const weather = rule === 'weather' ? shuffle(weatherIds, random)[0] : null
+  const { clothes, jokes, order, ...plan } = plans[level]
+  // 又看天气又按顺序时，不出下雪天：什么都要穿就不用想了
+  const skies = weatherIds.filter((id) => !order || id !== 'snowy')
+  const weather = plan.weather ? shuffle(skies, random)[0] : null
+  const card = shuffle(clothes, random)
   const silly = shuffle<FoodId>(['banana', 'carrot', 'corn', 'broccoli'], random).slice(0, jokes)
   return {
     weather,
-    wear: shuffle(clothes, random).filter((id) => suits(weather, id)),
-    inOrder: rule === 'order',
+    wear: card.filter((id) => suits(weather, id)),
+    inOrder: order !== undefined,
+    card,
+    memory: order === 'memory',
     rack: shuffle<ClothesId | FoodId>([...clothes, ...silly], random),
   }
 }

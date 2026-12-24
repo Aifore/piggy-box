@@ -2,13 +2,15 @@
   import { untrack } from 'svelte'
   import { animals } from '../../art/animals'
   import { foodIds, foods } from '../../art/foods'
+  import { shapes } from '../../art/shapes'
   import { playSound } from '../../lib/audio'
+  import { patience } from '../../lib/levels.svelte'
   import { shuffle } from '../../lib/shuffle'
-  import { calls, fanfare, munch, pop, twinkle } from '../../lib/synth'
+  import { calls, fanfare, hum, munch, pop, twinkle } from '../../lib/synth'
   import { createReminder, createTimers, whileAwake } from '../../lib/timers.svelte'
   import Party from '../../shell/Party.svelte'
   import type { GameProps } from '../types'
-  import { makeMaze, route, sizes } from './maze'
+  import { makeMaze, route, sizes, stars } from './maze'
 
   let { paused, level, ...ending }: GameProps = $props()
 
@@ -23,6 +25,8 @@
   let walking = false
   let facing = $state(1)
   let eaten = $state(false)
+  /** 已经捡到的星星 */
+  let picked = $state<number[]>([])
   let hinting = $state(false)
   let party = $state(false)
   let board = $state<SVGSVGElement>()
@@ -34,7 +38,7 @@
   function makeRound(level: number) {
     const treats = shuffle(foodIds)
     return sizes[level].map((size, i) => ({
-      maze: makeMaze(size),
+      maze: makeMaze(size, Math.random, stars[level]),
       food: treats[i],
     }))
   }
@@ -52,13 +56,20 @@
       .flatMap((next, cell) => next.filter((n) => n > cell).map((n) => line([cell, n])))
       .join(''),
   )
+  const missing = $derived(maze.stars.filter((cell) => !picked.includes(cell)))
+  /** 提示去哪里：先去最近的星星，都捡到了再去吃东西 */
+  const target = $derived(
+    missing.length > 0
+      ? missing.reduce((a, b) => (route(maze, here, b).length < route(maze, here, a).length ? b : a))
+      : maze.goal,
+  )
   const trail = $derived(line(route(maze, maze.start, here)))
-  const ahead = $derived(route(maze, here, maze.goal).slice(1, 5))
+  const ahead = $derived(route(maze, here, target).slice(1, 5))
 
   const later = createTimers()
   const reminder = createReminder(later, () => {
     if (!eaten) hinting = true
-  })
+  }, untrack(() => patience(level)))
 
   whileAwake(
     () => paused,
@@ -105,7 +116,13 @@
     if (turn !== 0) facing = Math.sign(turn)
     here = next
     playSound(twinkle(1 - Math.floor(here / maze.size) / maze.size))
-    if (here === maze.goal) {
+    if (missing.includes(here)) {
+      picked.push(here)
+      playSound(pop(picked.length * 2 + 2))
+    }
+    // 星星没捡齐，还不能吃
+    if (here === maze.goal && missing.length > 0) playSound(hum)
+    if (here === maze.goal && missing.length === 0) {
       walking = false
       plan = []
       arrive()
@@ -132,6 +149,7 @@
     plan = []
     facing = 1
     eaten = false
+    picked = []
     hinting = false
     playSound(pop(at))
     if (!paused) reminder.restart()
@@ -188,8 +206,18 @@
           </g>
         {/each}
       {/if}
+      {#each missing as cell (cell)}
+        <image
+          class="gem"
+          href={shapes.star.image}
+          x={center(cell).x - 0.26}
+          y={center(cell).y - 0.26}
+          width="0.52"
+          height="0.52"
+        />
+      {/each}
       <image
-        class={['food', { eaten }]}
+        class={['food', { eaten, locked: missing.length > 0 }]}
         href={food.image}
         x={center(maze.goal).x - 0.31}
         y={center(maze.goal).y - 0.31}
@@ -266,6 +294,20 @@
     transform-box: fill-box;
     transform-origin: center;
     animation: beckon 1s ease-in-out infinite alternate;
+  }
+
+  /* 星星没捡齐时，吃的是灰灰的 */
+  .food.locked {
+    animation: none;
+    filter: grayscale(1);
+    opacity: 0.45;
+  }
+
+  .gem {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: beckon 1s ease-in-out infinite alternate;
+    pointer-events: none;
   }
 
   .food.eaten {

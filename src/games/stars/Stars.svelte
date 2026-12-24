@@ -8,11 +8,12 @@
 <script lang="ts">
   import { untrack } from 'svelte'
   import { playSound } from '../../lib/audio'
+  import { patience } from '../../lib/levels.svelte'
   import { ding, fanfare, hum, pop } from '../../lib/synth'
   import { createReminder, createTimers, whileAwake } from '../../lib/timers.svelte'
   import Party from '../../shell/Party.svelte'
   import type { GameProps } from '../types'
-  import { figureImage, figures, makeRound } from './figures'
+  import { figureImage, figures, fromOne, makeRound, numbersOf } from './figures'
 
   let { paused, level, ...ending }: GameProps = $props()
 
@@ -39,6 +40,7 @@
 
   const figure = $derived(figures[round[index]])
   const points = $derived(figure.points)
+  const numbers = $derived(numbersOf(level, points.length))
   const complete = $derived(lit === points.length)
   const line = $derived(
     points
@@ -50,7 +52,7 @@
   const later = createTimers()
   const reminder = createReminder(later, () => {
     if (!complete) hint = true
-  })
+  }, untrack(() => patience(level)))
 
   whileAwake(
     () => paused,
@@ -147,7 +149,7 @@
       bind:this={board}
       viewBox="0 0 400 400"
       role="application"
-      aria-label="星星连线，按数字从小到大连"
+      aria-label="星星连线，按 {numbers.join('、')} 的顺序连"
       data-lit={lit}
       data-count={points.length}
       onpointerdown={ondown}
@@ -167,17 +169,17 @@
       {#each points as [x, y], i (i)}
         <!-- 键盘：选中下一颗后按回车 -->
         <g
-          class={['star', { lit: i < lit, next: i === lit && (hint || level === 0), wrong: wrong === i, shown }]}
+          class={['star', { lit: i < lit, next: i === lit && (hint || level === 0 || (lit === 0 && !fromOne(level))), wrong: wrong === i, shown }]}
           style="translate: {x}px {y}px; --i:{i}"
           data-star={i + 1}
           role="button"
           tabindex={i === lit ? 0 : -1}
-          aria-label="{i + 1} 号星星"
+          aria-label="{numbers[i]} 号星星"
           onkeydown={(event) => (event.key === 'Enter' || event.key === ' ') && !paused && i === lit && light()}
         >
           <g class="body">
             <path d="M0-36 11-14 35-10 18 8 22 32 0 21-22 32-18 8-35-10-11-14Z" />
-            <text y="13">{i + 1}</text>
+            <text y="13">{numbers[i]}</text>
           </g>
         </g>
       {/each}

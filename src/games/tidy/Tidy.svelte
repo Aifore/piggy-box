@@ -2,6 +2,7 @@
   import { untrack } from 'svelte'
   import { playSound } from '../../lib/audio'
   import { atRest, centerOf, Drags, flyTo, type DragItem } from '../../lib/drags'
+  import { patience } from '../../lib/levels.svelte'
   import { bloop, fanfare, hum, pop } from '../../lib/synth'
   import { createReminder, createTimers, whileAwake } from '../../lib/timers.svelte'
   import Party from '../../shell/Party.svelte'
@@ -41,7 +42,7 @@
     if (!next || items.some((item) => item.state === 'held')) return
     next.hops++
     hint = next.toy.box
-  })
+  }, untrack(() => patience(level)))
 
   whileAwake(
     () => paused,
@@ -114,7 +115,7 @@
   }
 </script>
 
-<div class={['game', { many: items.length > 8 }]} style="--boxes:{board.boxes.length};--toys:{items.length};--half:{Math.ceil(items.length / 2)}">
+<div class={['game', { many: items.length > 8, crowd: items.length > 12 }]} style="--boxes:{board.boxes.length};--toys:{items.length};--half:{Math.ceil(items.length / 2)}">
   <div class="floor" style="--columns:{items.length > 6 ? 4 : items.length > 4 ? 3 : 2}">
     {#each items as item, i (`${index}-${item.toy.name}`)}
       <button
@@ -191,6 +192,16 @@
     grid-template-columns: repeat(var(--columns), var(--size));
     align-content: center;
     gap: min(3vh, 34px) min(3.4vw, 40px);
+  }
+
+  /* 四排玩具 */
+  .crowd {
+    --size: min(19vw, 11.5vh, 150px);
+    --box: min((100vw - 40px) / var(--boxes) - 12px, 20vh, 220px);
+  }
+
+  .crowd .floor {
+    gap: min(1.6vh, 20px) min(3.4vw, 40px);
   }
 
   .toy {
@@ -322,6 +333,15 @@
     .many {
       --size: min(13vw, 23vh, 170px);
       --box: min((100vw - 120px) / var(--boxes) - 16px, 36vh, 280px);
+    }
+
+    .crowd {
+      /* 左上角是返回按钮，两边都让开 */
+      --size: min((100vw - 190px) / var(--half) - 10px, 23vh, 150px);
+    }
+
+    .crowd .floor {
+      gap: 10px;
     }
 
     .many .floor {

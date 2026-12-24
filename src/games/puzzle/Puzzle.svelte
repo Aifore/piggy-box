@@ -10,11 +10,12 @@
   import { pictures } from '../../art/pictures'
   import { playSound } from '../../lib/audio'
   import { atRest, centerOf, Drags, flyTo, type DragItem } from '../../lib/drags'
+  import { patience } from '../../lib/levels.svelte'
   import { bloop, fanfare, hum, pop } from '../../lib/synth'
   import { createReminder, createTimers, whileAwake } from '../../lib/timers.svelte'
   import Party from '../../shell/Party.svelte'
   import type { GameProps } from '../types'
-  import { makeRound, outline, SIDE, toPath } from './jigsaw'
+  import { ghost, makeRound, outline, SIDE, toPath } from './jigsaw'
   import Piece from './Piece.svelte'
 
   let { paused, level, ...ending }: GameProps = $props()
@@ -46,7 +47,7 @@
     const next = items.find((item) => item.state === 'ready')
     if (!next || items.some((item) => item.state === 'held')) return
     hint = next.at
-  })
+  }, untrack(() => patience(level)))
 
   whileAwake(
     () => paused,
@@ -144,7 +145,7 @@
   })
 </script>
 
-<div class={['game', { many: items.length > 9 }]} style="--columns:{puzzle.columns};--rows:{puzzle.rows}">
+<div class={['game', { many: items.length > 9, crowd: items.length > 16 }]} style="--ghost:{ghost(level)};--columns:{puzzle.columns};--rows:{puzzle.rows}">
   <div class={['board', { complete }]} bind:this={board}>
     {#key index}
       <img src={picture.image} alt={picture.name} draggable="false" />
@@ -232,7 +233,7 @@
     position: absolute;
     inset: 0;
     width: 100%;
-    opacity: 0.28;
+    opacity: var(--ghost);
     transition: opacity 0.4s 0.4s;
   }
 
@@ -317,6 +318,15 @@
 
     .tray {
       width: calc(var(--board) * 1.14);
+    }
+
+    /* 块数多时画板小一点，托盘宽一点 */
+    .crowd {
+      --board: min(34vw, 70vh, 600px);
+    }
+
+    .crowd .tray {
+      width: calc(var(--board) * 1.5);
     }
   }
 

@@ -7,7 +7,7 @@
   import { createReminder, createTimers, whileAwake } from '../../lib/timers.svelte'
   import Party from '../../shell/Party.svelte'
   import type { GameProps } from '../types'
-  import { looks, makeRound, places, type Side } from './places'
+  import { greenFor, hasButton, looks, makeRound, places, pointsOut, turnsRed, type Side } from './places'
 
   let { paused, level, ...ending }: GameProps = $props()
 
@@ -15,7 +15,7 @@
    * wait：车在开，等一等
    * press：按一下按钮，灯才会变
    * look：没有灯的路口，看左边、看右边
-   * go：可以走了。不会再变红，慢慢来
+   * go：可以走了。一般不会再变红，慢慢来；有的路口亮一会儿又会变红
    */
   type Step = 'wait' | 'press' | 'look' | 'go' | 'walk' | 'there'
 
@@ -40,6 +40,8 @@
   let looked = $state(0)
   /** 头往哪边转 */
   let facing = $state<'left' | 'right' | null>(null)
+  /** 绿灯快没了，一闪一闪 */
+  let fading = $state(false)
   let refusing = $state(false)
   let hint = $state(false)
   let party = $state(false)
@@ -54,6 +56,8 @@
   /** 下一次该看哪边 */
   const side = $derived<Side | undefined>(order[looked])
   /** 看过了，而且不用再看 */
+  /** 指出下一次看哪边；自己记不住、点错了，也会指出来 */
+  const pointed = $derived(pointsOut(level) || hint)
   const seen = (at: Side) => looked > 0 && at !== side
 
   const later = createTimers()
@@ -80,11 +84,12 @@
   function begin() {
     step = 'wait'
     looked = 0
+    fading = false
     facing = null
     hint = false
     for (let at = 0, lane: 0 | 1 = 0; at <= FLOW; at += 1, lane = lane ? 0 : 1) later(at, () => launch(lane, 'pass'))
-    if (trip.kind === 'light') halt(FLOW + PASS - 0.6)
-    else if (trip.kind === 'button') later(2.6, () => ready('press'))
+    if (hasButton(trip.kind)) later(2.6, () => ready('press'))
+    else if (lights) halt(FLOW + PASS - 0.6)
     else later(FLOW + PASS, () => ready('look'))
   }
 
@@ -111,6 +116,23 @@
     hint = false
     if (next === 'go') playSound(ding)
     if (!paused) reminder.restart()
+    if (next !== 'go' || !turnsRed(trip.kind)) return
+    const green = greenFor(level)
+    later(green - 1.6, () => (fading = step === 'go'))
+    later(green, redden)
+  }
+
+  /** 没赶上，又变红了。车再开一阵，等下一次绿灯 */
+  function redden() {
+    fading = false
+    if (step !== 'go') return
+    step = 'wait'
+    hint = false
+    reminder.stop()
+    for (const car of cars) car.mode = 'leave'
+    later(1, () => launch(0, 'pass'))
+    later(2, () => launch(1, 'pass'))
+    halt(1 + PASS)
   }
 
   function look(at: Side) {
@@ -148,6 +170,7 @@
     }
     if (step !== 'go') return
     step = 'walk'
+    fading = false
     hint = false
     reminder.stop()
     for (let i = 0; i < 6; i++) later(0.1 + i * 0.4, () => playSound(twinkle(i / 7)))
@@ -201,14 +224,14 @@
         <circle cx="60" cy="50" r="36" fill="#ff4d4d" />
         <g fill="#fff"><circle cx="60" cy="33" r="7" /><path d="M50 43h20v19h-5v14H55V62h-5Z" /></g>
       </g>
-      <g class={{ off: step === 'wait' || step === 'press' }}>
+      <g class={{ off: step === 'wait' || step === 'press', fading }}>
         <circle cx="60" cy="130" r="36" fill="#42cf68" />
         <g fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><circle cx="62" cy="112" r="4" fill="#fff" /><path d="M61 122v14l-10 15M61 136l12 14M47 134l14-10 12 9" /></g>
       </g>
     </svg>
   {/if}
 
-  {#if trip.kind === 'button'}
+  {#if hasButton(trip.kind)}
     <button
       class={['press', { on: step === 'press' }]}
       aria-label="过街按钮"
@@ -236,13 +259,13 @@
   {#if step === 'look'}
     {#each ['left', 'right'] as const as at (at)}
       <button
-        class={['arrow', `to-${at}`, { seen: seen(at), next: at === side }]}
+        class={['arrow', `to-${at}`, { seen: seen(at) && pointed, next: at === side && pointed, plain: !pointed }]}
         aria-label={at === 'left' ? '看左边' : '看右边'}
         onclick={() => look(at)}
       >
         <svg viewBox="0 0 120 100">
           <path d={at === 'left' ? 'M44 8 6 50 44 92V68H114V32H44Z' : 'M76 8 114 50 76 92V68H6V32H76Z'} />
-          {#if seen(at)}
+          {#if seen(at) && pointed}
             <path class="tick" d="M44 50 56 62 80 38" />
           {:else}
             <g fill="#fff"><circle cx="50" cy="50" r="13" /><circle cx="80" cy="50" r="13" /></g>
@@ -342,6 +365,10 @@
 
   .light .off {
     opacity: 0.18;
+  }
+
+  .light .fading {
+    animation: blink 0.4s ease-in-out infinite alternate;
   }
 
   .light g {
@@ -468,7 +495,7 @@
     stroke-linecap: round;
   }
 
-  .arrow:not(.next, .seen) {
+  .arrow:not(.next, .seen, .plain) {
     opacity: 0.45;
   }
 
@@ -519,6 +546,12 @@
   @keyframes appear {
     from {
       scale: 0;
+    }
+  }
+
+  @keyframes blink {
+    to {
+      opacity: 0.25;
     }
   }
 

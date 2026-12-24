@@ -3,6 +3,7 @@
   import { things, type ThingId } from '../../art/things'
   import { playSound, sayHello } from '../../lib/audio'
   import { atRest, centerOf, Drags, flyTo, type DragItem } from '../../lib/drags'
+  import { patience } from '../../lib/levels.svelte'
   import { bloop, fanfare, hum, pop } from '../../lib/synth'
   import { createTimers } from '../../lib/timers.svelte'
   import Party from '../../shell/Party.svelte'
@@ -15,7 +16,7 @@
     id: ThingId
   }
 
-  const HINT_AFTER = 8
+  const HINT_AFTER = untrack(() => patience(level))
 
   const round = untrack(() => makeRound(level))
   let index = $state(0)
@@ -140,8 +141,8 @@
 </script>
 
 <div
-  class={['game', { many: pieces.length > 6 }]}
-  style="--n:{pieces.length};--columns:{pieces.length === 4 ? 2 : pieces.length > 6 ? 4 : Math.min(pieces.length, 3)}"
+  class={['game', { many: pieces.length > 6, crowd: pieces.length > 8 }]}
+  style="--n:{pieces.length};--columns:{pieces.length === 4 ? 2 : pieces.length > 8 ? 5 : pieces.length > 6 ? 4 : Math.min(pieces.length, 3)}"
 >
   <div class="row">
     {#each board.shadows as id, i (`${index}-${id}`)}
@@ -151,7 +152,7 @@
         data-shadow={id}
         bind:this={spots[id]}
       >
-        <img src={things[id].image} alt="" draggable="false" />
+        <img src={things[id].image} alt="" draggable="false" style="--turn:{board.turns[i]}deg" />
       </span>
     {/each}
   </div>
@@ -207,6 +208,11 @@
     --gap: min(2vw, 2vh, 20px);
   }
 
+  .crowd {
+    --size: min(16.5vw, 14vh, 150px);
+    --gap: min(1.4vw, 1.6vh, 16px);
+  }
+
   .row {
     display: grid;
     grid-template-columns: repeat(var(--columns), var(--size));
@@ -239,9 +245,11 @@
   .spot img {
     filter: brightness(0);
     opacity: 0.38;
+    rotate: var(--turn);
   }
 
   .spot.filled img {
+    rotate: 0deg;
     filter: none;
     opacity: 1;
     animation: cheer 0.55s 0.22s ease-out;
@@ -289,6 +297,11 @@
       --size: min(66vw / max(var(--n), 5), 34vh, 210px);
       --gap: min(2vw, 28px);
       padding-top: calc(var(--safe-top) + 12px);
+    }
+
+    .crowd {
+      --size: min(74vw / var(--n), 34vh, 190px);
+      --gap: min(1vw, 14px);
     }
 
     .row {

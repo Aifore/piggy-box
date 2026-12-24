@@ -6,7 +6,7 @@ test('每个箱子都有东西要放，名字不重复，箱子上的画不是�
   for (let level = 0; level < LEVELS; level++)
     for (let i = 0; i < 100; i++)
       for (const { boxes, toys } of makeRound(level)) {
-        expect(toys.length).toBeLessThanOrEqual(12)
+        expect(toys.length).toBeLessThanOrEqual(16)
         expect(new Set(toys.map((t) => t.name)).size).toBe(toys.length)
         boxes.forEach((box, at) => {
           expect(toys.filter((t) => t.box === at).length).toBeGreaterThanOrEqual(1)

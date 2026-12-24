@@ -4,11 +4,12 @@
   import { care, type CareId } from '../../art/care'
   import { playSound, sayHello } from '../../lib/audio'
   import { atRest, centerOf, Drags, type DragItem } from '../../lib/drags'
+  import { patience } from '../../lib/levels.svelte'
   import { bloop, calls, cough, fanfare, hum, pop } from '../../lib/synth'
   import { createReminder, createTimers, whileAwake } from '../../lib/timers.svelte'
   import Party from '../../shell/Party.svelte'
   import type { GameProps } from '../types'
-  import { complain, makeRound } from './patients'
+  import { complain, isBrief, makeRound } from './patients'
 
   let { paused, level, ...ending }: GameProps = $props()
 
@@ -32,6 +33,10 @@
   const animal = $derived(animals[patient.animal])
   const need = $derived<CareId | undefined>(patient.needs[treated.length])
   const well = $derived(!need)
+  const brief = untrack(() => isBrief(level))
+  /** 症状看得见。有的关只露一会儿，点一点小动物再看一次 */
+  let visible = $state(true)
+  const sign = $derived(visible ? need : undefined)
 
   function lay(at: number): Tool[] {
     return round[at].tools.map((id) => ({ id, copy: 0, ...atRest() }))
@@ -40,14 +45,16 @@
   const later = createTimers()
   const reminder = createReminder(later, (count) => {
     if (!need || tools.some((tool) => tool.state === 'held')) return
-    hint = true
+    if (brief) reveal()
+    hint = !brief || count > 0
     if (count < 3) moan()
-  })
+  }, untrack(() => patience(level)))
 
   whileAwake(
     () => paused,
     (first) => {
       if (party || !need) return
+      reveal()
       moan(first ? 0.8 : 0.5)
       reminder.restart()
     },
@@ -56,6 +63,13 @@
       drags.cancelAll()
     },
   )
+
+  let hiding: ReturnType<typeof setTimeout> | undefined
+  function reveal() {
+    visible = true
+    clearTimeout(hiding)
+    if (brief) hiding = later(2.2, () => (visible = false))
+  }
 
   /** 咳嗽是听得见的，其他毛病看画面。第一关直接提示该用什么 */
   function moan(delay = 0) {
@@ -67,7 +81,9 @@
   function ask() {
     if (paused) return
     if (!need) return playSound(calls[patient.animal])
-    hint = true
+    // 藏起来的先再给看一眼，不直接说答案
+    if (brief) reveal()
+    else hint = true
     moan()
   }
 
@@ -102,6 +118,7 @@
     tools = tools.map((t) => (t === tool ? { ...t, ...atRest(), copy: t.copy + 1 } : t))
     playSound(pop(treated.length * 2))
     if (need) {
+      reveal()
       reminder.restart()
       later(1, moan)
     } else recover()
@@ -126,16 +143,17 @@
     mistakes = 0
     hint = false
     playSound(pop(at))
+    reveal()
     if (paused) return
     moan(0.6)
     reminder.restart()
   }
 </script>
 
-<div class={['game', { many: tools.length > 4 }]} style="--n:{tools.length}">
+<div class={['game', { many: tools.length > 4, crowd: tools.length > 6 }]} style="--n:{tools.length}">
   {#key index}
     <button
-      class={['bed', need, { well, refusing }]}
+      class={['bed', sign, { well, refusing }]}
       bind:this={bed}
       aria-label={need ? complain(patient.animal, need) : animal.name}
       data-need={need ?? ''}
@@ -149,21 +167,25 @@
         <ellipse cx="200" cy="154" rx="118" ry="60" fill="#eaf1f8" />
         <g class="head">
           <image href={animal.image} x="104" y="30" width="192" height="192" />
-          {#if need === 'patch'}
+          {#if sign === 'patch'}
             <g class="hot"><circle cx="146" cy="142" r="21" fill="#ff5a4d" opacity=".55" /><circle cx="254" cy="142" r="21" fill="#ff5a4d" opacity=".55" /></g>
             <g class="steam" fill="none" stroke="#ff7d5c" stroke-width="8" stroke-linecap="round"><path d="M160 26q-11-13 0-25M200 20q-11-13 0-25M240 26q-11-13 0-25" /></g>
-          {:else if need === 'bandage'}
+          {:else if sign === 'bandage'}
             <g stroke="#e23b3b" stroke-width="7" stroke-linecap="round"><path d="M240 70l26 20M254 62l22 18M236 85l18 13" /></g>
-          {:else if need === 'tissue'}
+          {:else if sign === 'tissue'}
             <g class="drip" fill="#a5e0a0" stroke="#6fbf6a" stroke-width="3"><path d="M188 142q-12 24 0 32 12-8 0-32ZM212 142q-12 24 0 32 12-8 0-32Z" /></g>
-          {:else if need === 'cup'}
+          {:else if sign === 'cup'}
             <g class="puffs" fill="#fff" stroke="#c9d6e2" stroke-width="4"><circle cx="298" cy="168" r="15" /><circle cx="324" cy="152" r="11" /><circle cx="326" cy="182" r="9" /></g>
-          {:else if need === 'scarf'}
+          {:else if sign === 'scarf'}
             <g class="flakes" stroke="#7fc4ec" stroke-width="7" stroke-linecap="round"><path d="M92 66v26M81 72l22 14M81 86l22-14M308 60v26M297 66l22 14M297 80l22-14" /></g>
-          {:else if need === 'brush'}
+          {:else if sign === 'brush'}
             <g><path d="M160 166q40 34 80 0v14q-40 34-80 0Z" fill="#fff" stroke="#8a7480" stroke-width="4" /><g class="hot" fill="#b9a23c"><circle cx="180" cy="182" r="7" /><circle cx="204" cy="188" r="8" /><circle cx="226" cy="181" r="6" /></g></g>
-          {:else if need === 'sponge'}
+          {:else if sign === 'sponge'}
             <g class="mud" fill="#8a5f3c"><circle cx="146" cy="88" r="15" /><circle cx="160" cy="80" r="9" /><circle cx="250" cy="154" r="16" /><circle cx="238" cy="166" r="9" /><circle cx="150" cy="172" r="12" /><circle cx="236" cy="72" r="11" /></g>
+          {/if}
+          {#if need && !visible}
+            <!-- 想不起来就点一点 -->
+            <g class="forgot"><circle cx="322" cy="62" r="32" fill="#fff" stroke="#f3a3a3" stroke-width="6" /><text x="322" y="78" text-anchor="middle" font-size="46" font-weight="800" fill="#d98484">?</text></g>
           {/if}
           {#if treated.includes('patch')}<image class="put" href={care.patch.image} x="163" y="36" width="74" height="74" />{/if}
           {#if treated.includes('bandage')}<image class="put" href={care.bandage.image} x="230" y="46" width="56" height="56" />{/if}
@@ -344,6 +366,15 @@
       gap: 8px min(3.4vw, 26px);
       max-width: calc(var(--size) * 3 + 120px);
     }
+
+    /* 七样：上面四样，下面三样 */
+    .crowd {
+      --size: min(17.5vw, 12.5vh, 130px);
+    }
+
+    .crowd .tray {
+      max-width: calc(var(--size) * 4 + min(3.4vw, 26px) * 5 + 14px);
+    }
   }
 
   @media (orientation: landscape) {
@@ -375,6 +406,10 @@
       grid-template-columns: repeat(2, var(--size));
       gap: 8px 14px;
       padding: 8px 14px;
+    }
+
+    .crowd {
+      --size: min(19vh, 11vw);
     }
 
     .tool:last-child:nth-child(odd) {
