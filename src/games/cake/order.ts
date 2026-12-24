@@ -70,23 +70,23 @@ const toppingWords = ({ topping, toppings: count }: Order) =>
   topping ? `放${numbers[count]}${toppings[topping].measure}${toppings[topping].name}` : ''
 const candleWords = ({ candles }: Order) => `插${numbers[candles]}根蜡烛`
 
-/** 把要求完整说一遍 */
+/** 要求的完整描述，读屏软件会念 */
 export function describe(order: Order) {
   const layers = mixed(order) ? order.creams.map((_, i) => creamWords(order, i)) : [creamWords(order, 0)]
   return [...layers, ...(order.topping ? [toppingWords(order)] : []), ...(order.candles ? [candleWords(order)] : [])].join('，')
 }
 
-/** 还差什么：该拿哪样工具、怎么说。都做好了返回 null */
+/** 还差什么：该拿哪样工具。都做好了返回 null */
 export function missing(
   order: Order,
   painted: readonly (CreamId | null)[],
   placed: readonly { topping: ToppingId }[],
   candles: number,
-): { tool: Tool; words: string } | null {
+): Tool | null {
   const layer = order.creams.findIndex((cream, i) => painted[i] !== cream)
-  if (layer >= 0) return { tool: order.creams[layer], words: creamWords(order, layer) }
+  if (layer >= 0) return order.creams[layer]
   if (order.topping && placed.filter((each) => each.topping === order.topping).length < order.toppings)
-    return { tool: order.topping, words: toppingWords(order) }
-  if (candles < order.candles) return { tool: 'candle', words: candleWords(order) }
+    return order.topping
+  if (candles < order.candles) return 'candle'
   return null
 }

@@ -2,13 +2,13 @@
   import { untrack } from 'svelte'
   import BigPig, { type Mood } from '../../art/BigPig.svelte'
   import { colors, foods, type FoodId } from '../../art/foods'
-  import { playSound, speak } from '../../lib/audio'
+  import { playSound } from '../../lib/audio'
   import { atRest, centerOf, Drags, flyTo, putBack, type DragItem } from '../../lib/drags'
   import { bloop, burp, calls, fanfare, hum, munch, pop } from '../../lib/synth'
   import { createTimers } from '../../lib/timers.svelte'
   import Party from '../../shell/Party.svelte'
   import type { GameProps } from '../types'
-  import { accepts, askFor, describe, makeRound, praise, redirect, slotsOf } from './menu'
+  import { accepts, askFor, describe, makeRound, slotsOf } from './menu'
 
   let { paused, level, ...ending }: GameProps = $props()
 
@@ -58,35 +58,23 @@
     feelingTimer = later(seconds, () => (feeling = 'idle'))
   }
 
-  // 停一会儿没动手，就再说一遍，并让对的食物晃一晃
+  // 停一会儿没动手，就让对的食物晃一晃
   let idleTimer: ReturnType<typeof setTimeout> | undefined
-  function waitForChild(reminders = 2) {
+  function waitForChild() {
     clearTimeout(idleTimer)
     idleTimer = later(HINT_AFTER, () => {
       if (paused || party || full || holding) return
       hinting = true
-      if (reminders > 0) speak(askFor(wish))
-      waitForChild(reminders - 1)
     })
   }
 
-  function ask(delay: number) {
-    speak(askFor(wish), delay)
-    waitForChild()
-  }
-
-  // 开局，以及小猪睡醒之后，说一遍想吃什么
-  let started = false
   $effect(() => {
     const asleep = paused
     untrack(() => {
       if (asleep) {
         clearTimeout(idleTimer)
         drags.cancelAll()
-      } else {
-        if (!party && !full) ask(started ? 0.5 : 1.3)
-        started = true
-      }
+      } else if (!party && !full) waitForChild()
     })
   })
 
@@ -114,7 +102,6 @@
       feed(item, element)
       return true
     },
-    tap: (item) => speak(describe(item.food)),
   })
 
   function mouthSpot() {
@@ -130,7 +117,6 @@
       item.hops++
       feel('no', 0.8)
       playSound(hum)
-      speak(redirect(wish, item.food), 0.4)
       if (++mistakes >= 2) hinting = true
       waitForChild()
       return
@@ -146,7 +132,6 @@
     feel('chew', 0.9)
     playSound(munch, 0.15)
     playSound(pop(fed.length * 2), 0.1)
-    speak(praise(wish, item.food, fed.length), 0.45)
     if (full) finishCourse()
     else waitForChild()
   }
@@ -158,7 +143,7 @@
       feel('yay', 1.7)
       playSound(calls.pig)
     })
-    if (index < round.length - 1) later(3.2, nextCourse)
+    if (index < round.length - 1) later(2.6, nextCourse)
     else {
       // 吃饱了，打个嗝
       later(3.2, () => {
@@ -168,7 +153,6 @@
       later(4.3, () => {
         party = true
         playSound(fanfare)
-        if (!paused) speak('小猪吃饱啦！谢谢你！', 1.2)
       })
     }
   }
@@ -184,13 +168,13 @@
     hinting = false
     items = lay(index)
     playSound(pop(index))
-    if (!paused) ask(0.4)
+    if (!paused) waitForChild()
   }
 
   function pokePig() {
     if (paused || full) return
     playSound(calls.pig)
-    ask(0.5)
+    waitForChild()
   }
 
   // 键盘操作：选中食物按回车就喂过去（detail 为 0 表示不是鼠标或手指点的）
@@ -201,7 +185,7 @@
 </script>
 
 <div class="game">
-  <button class="wish" onclick={() => !paused && !full && ask(0)} aria-label={askFor(wish)}>
+  <div class="wish" role="img" aria-label={askFor(wish)}>
     {#key index}
       <span class={['slots', { many: wish.count > 3 }]}>
         {#if wish.kind === 'food'}<b>{wish.count}</b>{/if}
@@ -219,7 +203,7 @@
         {/each}
       </span>
     {/key}
-  </button>
+  </div>
 
   <button class="pig" bind:this={pig} onpointerdown={pokePig} aria-label="小猪">
     <BigPig {mood} {look} belly={total / roundTotal} bind:mouth />
@@ -249,7 +233,7 @@
 {#if party}
   <Party
     friends={tasted.map((food) => foods[food])}
-    onpoke={(i) => speak(describe(tasted[i]))}
+    onpoke={() => playSound(munch)}
     {level}
     {...ending}
   />

@@ -25,14 +25,6 @@
         onchange={(event) => changeSettings({ sound: event.currentTarget.checked })}
       />
     </label>
-    <label>
-      <span>语音说出名字</span>
-      <input
-        type="checkbox"
-        checked={settings.voice}
-        onchange={(event) => changeSettings({ voice: event.currentTarget.checked })}
-      />
-    </label>
 
     <fieldset>
       <legend>每次玩多久</legend>

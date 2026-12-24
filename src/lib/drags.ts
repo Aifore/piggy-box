@@ -22,8 +22,8 @@ interface Rules<T extends DragItem> {
   move?: (item: T, at: Point, element: HTMLElement) => boolean
   /** 松手。返回 true 表示已经处理好了，否则它自己回到原位 */
   drop: (item: T, at: Point, element: HTMLElement) => boolean
-  /** 只是点了一下，没有拖 */
-  tap: (item: T) => void
+  /** 只是点了一下，没有拖。不写就只是原地跳一下 */
+  tap?: (item: T) => void
 }
 
 /** 移动小于这个距离算“点一下” */
@@ -73,7 +73,7 @@ export class Drags<T extends DragItem> {
     if (!moved) {
       putBack(item)
       item.hops++
-      this.rules.tap(item)
+      this.rules.tap?.(item)
       return
     }
     const at = { x: event.clientX, y: event.clientY }

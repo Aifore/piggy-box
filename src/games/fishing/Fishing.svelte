@@ -2,7 +2,7 @@
   import { untrack } from 'svelte'
   import { MediaQuery } from 'svelte/reactivity'
   import { animals } from '../../art/animals'
-  import { playSound, speak } from '../../lib/audio'
+  import { playSound } from '../../lib/audio'
   import { bloop, calls, fanfare, hum, pop, splash } from '../../lib/synth'
   import { createReminder, createTimers, whileAwake } from '../../lib/timers.svelte'
   import Party from '../../shell/Party.svelte'
@@ -85,19 +85,12 @@
   const reminder = createReminder(later, (count) => {
     if (landed >= wish.count) return
     hint = count > 0
-    if (count < 3) ask()
   })
-
-  function ask(delay = 0) {
-    speak(`钓${wishName(wish)}！`, delay)
-  }
 
   whileAwake(
     () => paused,
-    (first) => {
-      if (party || landed >= wish.count) return
-      ask(first ? 1.3 : 0.5)
-      reminder.restart()
+    () => {
+      if (!party && landed < wish.count) reminder.restart()
     },
     () => reminder.stop(),
   )
@@ -156,7 +149,6 @@
       wiggling = fish.id
       later(0.6, () => (wiggling = null))
       if (++mistakes >= 2) hint = true
-      speak(`这是${fishName(fish)}。我们要钓${wishName(wish)}！`, 0.3)
       return
     }
     const box = water!.getBoundingClientRect()
@@ -174,19 +166,16 @@
     mistakes = 0
     playSound(pop(caught.length))
     if (landed < wish.count) {
-      speak(`钓到${landed === 1 ? '一' : '两'}条，再来一条！`)
       reminder.restart()
       return
     }
     reminder.stop()
     playSound(calls.pig, 0.3)
-    speak(`钓到${wishName(wish)}啦！`, 1)
-    if (index < round.length - 1) later(3.6, () => start(index + 1))
+    if (index < round.length - 1) later(2.2, () => start(index + 1))
     else
-      later(3.6, () => {
+      later(2.2, () => {
         party = true
         playSound(fanfare)
-        if (!paused) speak('太棒啦！满满一桶鱼！', 1.2)
       })
   }
 
@@ -196,9 +185,7 @@
     landed = 0
     mistakes = 0
     hint = false
-    if (paused) return
-    ask(0.4)
-    reminder.restart()
+    if (!paused) reminder.restart()
   }
 </script>
 
@@ -217,7 +204,7 @@
       <path d="M14 168H350Q334 246 278 250H88Q32 246 14 168Z" fill="#e2683f" />
       <path d="M14 168H350L345 190H20Z" fill="#fff3e0" />
     </svg>
-    <button class="wish" aria-label="要钓{wishName(wish)}" onclick={() => !paused && ask()}>
+    <div class="wish" role="img" aria-label="要钓{wishName(wish)}">
       {#each { length: wish.count }, i}
         <span class={{ got: i < landed }}>
           {#if wish.color}
@@ -228,7 +215,7 @@
           {/if}
         </span>
       {/each}
-    </button>
+    </div>
   </div>
 
   <div class="water" bind:this={water} bind:clientWidth={width} bind:clientHeight={height}>
@@ -266,7 +253,7 @@
 {#if party}
   <Party
     friends={guests.map((fish) => ({ name: fishName(fish), image: fishImage(fish.color) }))}
-    onpoke={(i) => speak(fishName(guests[i]))}
+    onpoke={() => playSound(splash)}
     {level}
     {...ending}
   />

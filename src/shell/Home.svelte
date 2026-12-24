@@ -2,7 +2,7 @@
   import { MediaQuery } from 'svelte/reactivity'
   import { games } from '../games'
   import type { Game } from '../games/types'
-  import { playSound, speak } from '../lib/audio'
+  import { playSound } from '../lib/audio'
   import { router } from '../lib/router.svelte'
   import { pop } from '../lib/synth'
   import HoldButton from './HoldButton.svelte'
@@ -14,8 +14,6 @@
 
   function open(game: Game) {
     playSound(pop(3))
-    // 在点击里直接说话，iOS 才会允许之后的语音
-    speak(game.name)
     router.open(game.id)
   }
 </script>

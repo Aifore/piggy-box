@@ -1,11 +1,7 @@
 <script lang="ts">
-  import { onMount } from 'svelte'
-  import { speak } from '../lib/audio'
   import { session } from '../lib/session.svelte'
   import HoldButton from './HoldButton.svelte'
   import Piggy from './Piggy.svelte'
-
-  onMount(() => speak('小猪困啦，要睡觉了。我们也休息一下吧！', 0.3))
 </script>
 
 <div class="night" role="dialog" aria-label="小猪睡觉了，休息一下">

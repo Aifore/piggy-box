@@ -1,6 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte'
-  import { playSound, speak, stopSpeaking } from '../../lib/audio'
+  import { playSound } from '../../lib/audio'
   import { settings } from '../../lib/settings.svelte'
   import { fanfare, hum, pop, swoosh } from '../../lib/synth'
   import { createReminder, createTimers, whileAwake } from '../../lib/timers.svelte'
@@ -33,12 +33,9 @@
     (count) => {
       if (count > 0) peeking = true
       call()
-      if (count < 2) speak(ask(), 1.9)
     },
     9,
   )
-
-  const ask = () => (question.kind === 'animal' ? '听一听，是谁在叫呀？' : '听一听，是什么乐器呀？')
 
   let callTimer: ReturnType<typeof setTimeout> | undefined
   function call(delay = 0) {
@@ -53,7 +50,7 @@
 
   whileAwake(
     () => paused,
-    (first) => !party && !found && begin(first ? 1.2 : 0.5),
+    (first) => !party && !found && begin(first ? 0.8 : 0.5),
     () => {
       reminder.stop()
       clearTimeout(callTimer)
@@ -62,8 +59,7 @@
   )
 
   function begin(delay: number) {
-    speak(ask(), delay)
-    call(delay + 2)
+    call(delay)
     reminder.restart()
   }
 
@@ -74,7 +70,6 @@
       playSound(voiceOf(question.answer))
       return
     }
-    stopSpeaking()
     call()
     reminder.restart()
   }
@@ -88,9 +83,8 @@
       playSound(hum)
       shaking = id
       later(0.6, () => (shaking = null))
-      speak(`${voiceArt[id].name}的声音是这样的`, 0.4)
-      later(2.2, () => shaking === null && !found && playSound(voiceOf(id)))
-      call(4)
+      later(0.7, () => shaking === null && !found && playSound(voiceOf(id)))
+      call(2.6)
       if (++mistakes >= 2) peeking = true
       reminder.restart()
       return
@@ -99,13 +93,11 @@
     reminder.stop()
     playSound(swoosh)
     playSound(voiceOf(id), 0.4)
-    speak(question.kind === 'animal' ? `猜对啦，是${answer.name}！` : `听对啦，是${answer.name}！`, 1.9)
-    if (index < round.length - 1) later(4.2, () => start(index + 1))
+    if (index < round.length - 1) later(2.8, () => start(index + 1))
     else
-      later(4.2, () => {
+      later(2.8, () => {
         party = true
         playSound(fanfare)
-        if (!paused) speak('太棒啦！你的小耳朵真灵！', 1.2)
       })
   }
 
@@ -171,10 +163,7 @@
 {#if party}
   <Party
     friends={round.map((q) => voiceArt[q.answer])}
-    onpoke={(i) => {
-      playSound(voiceOf(round[i].answer))
-      speak(voiceArt[round[i].answer].name, 1.3)
-    }}
+    onpoke={(i) => playSound(voiceOf(round[i].answer))}
     {level}
     {...ending}
   />

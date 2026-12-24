@@ -2,7 +2,7 @@
   import { untrack } from 'svelte'
   import { animals, type AnimalId } from '../../art/animals'
   import { hideouts } from '../../art/hideouts'
-  import { playSound, sayHello, speak } from '../../lib/audio'
+  import { playSound, sayHello } from '../../lib/audio'
   import { bloop, calls, fanfare, pop, swoosh } from '../../lib/synth'
   import { createReminder, createTimers, whileAwake } from '../../lib/timers.svelte'
   import Party from '../../shell/Party.svelte'
@@ -31,24 +31,15 @@
   ])
 
   const later = createTimers()
-  const reminder = createReminder(later, (count) => {
-    if (count < 2) speak(question())
-    peek(2)
-  })
-
-  const question = () => {
-    const names = hiding.filter((id) => !found.includes(id)).map((id) => animals[id].name)
-    return `${names.join('和')}藏在哪里呀？`
-  }
+  const reminder = createReminder(later, () => peek(2))
 
   whileAwake(
     () => paused,
-    (first) => !party && !complete && begin(first ? 1.3 : 0.5),
+    (first) => !party && !complete && begin(first ? 0.8 : 0.5),
     () => reminder.stop(),
   )
 
   function begin(delay: number) {
-    speak(question(), delay)
     reminder.restart()
     if (index < (level < 3 ? 2 : level < 5 ? 1 : 0) && found.length === 0) {
       showing = true
@@ -80,7 +71,7 @@
     if (paused || party) return
     const { animal } = places[at]
     if (animal && found.includes(animal)) {
-      sayHello(animal, animals[animal].name)
+      sayHello(animal)
       return
     }
     if (complete) return
@@ -89,7 +80,6 @@
     reminder.restart()
     if (!animal) {
       playSound(bloop)
-      speak('不在这里，再找找！', 0.3)
       // 多翻错几次就让它多露一会儿
       if (++misses >= 3) peek(2.5)
       return
@@ -97,15 +87,13 @@
     found.push(animal)
     playSound(pop(found.length * 2))
     playSound(calls[animal], 0.1)
-    speak(`找到${animals[animal].name}啦！`, 0.8)
     if (!complete) return
     reminder.stop()
-    if (index < round.length - 1) later(2.8, () => start(index + 1))
+    if (index < round.length - 1) later(2, () => start(index + 1))
     else
-      later(2.8, () => {
+      later(2, () => {
         party = true
         playSound(fanfare)
-        if (!paused) speak('太棒啦！大家都找到啦！', 1.2)
       })
   }
 
@@ -172,7 +160,7 @@
 {#if party}
   <Party
     friends={guests.map((id) => animals[id])}
-    onpoke={(i) => sayHello(guests[i], animals[guests[i]].name)}
+    onpoke={(i) => sayHello(guests[i])}
     {level}
     {...ending}
   />

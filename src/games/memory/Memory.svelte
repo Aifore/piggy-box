@@ -1,7 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte'
   import { things, type ThingId } from '../../art/things'
-  import { playSound, sayHello, speak } from '../../lib/audio'
+  import { playSound, sayHello } from '../../lib/audio'
   import { bloop, fanfare, pop, swoosh } from '../../lib/synth'
   import { createReminder, createTimers, whileAwake } from '../../lib/timers.svelte'
   import Party from '../../shell/Party.svelte'
@@ -34,26 +34,22 @@
   }
 
   const later = createTimers()
-  const reminder = createReminder(later, (count) => {
-    if (revealing) return
-    hinting = true
-    if (count < 2)
-      speak(open.length === 1 ? `另一个${things[open[0].id].name}在哪里呀？` : '找找两张一样的吧！')
+  const reminder = createReminder(later, () => {
+    if (!revealing) hinting = true
   })
 
   whileAwake(
     () => paused,
     (first) => {
       if (party || complete) return
-      if (first) reveal('看一看，大家都在哪里！', 1.2)
+      if (first) reveal(0.6)
       else reminder.restart()
     },
     () => reminder.stop(),
   )
 
-  function reveal(words: string, delay = 0) {
+  function reveal(delay = 0) {
     revealing = true
-    speak(words, delay)
     reminder.stop()
     later(delay + 1.4 + cards.length * 0.2, () => {
       revealing = false
@@ -71,7 +67,7 @@
   function flip(card: Card) {
     if (paused || party || revealing) return
     if (card.state !== 'down') {
-      sayHello(card.id, things[card.id].name)
+      sayHello(card.id, pop(4))
       return
     }
     // 两张不一样的还没合上就点下一张：不用等，直接合上
@@ -81,7 +77,7 @@
     card.state = 'up'
     playSound(bloop)
     if (open.length < 2) {
-      sayHello(card.id, things[card.id].name)
+      sayHello(card.id)
       return
     }
     const [first, second] = open
@@ -89,29 +85,27 @@
       first.state = second.state = 'matched'
       misses = 0
       playSound(pop(cards.filter((c) => c.state === 'matched').length), 0.25)
-      later(0.3, () => sayHello(card.id, `两个${things[card.id].name}，一样的！`))
+      later(0.3, () => sayHello(card.id))
       if (complete) finish()
       return
     }
-    speak(things[card.id].name, 0.1)
     closing = later(1.5, () => {
       closeOpen()
       // 连着几次没对上，就再给看一眼
       if (++misses >= 4 && !paused) {
         misses = 0
-        reveal('再看一眼吧！')
+        reveal()
       }
     })
   }
 
   function finish() {
     reminder.stop()
-    if (index < round.length - 1) later(3, () => start(index + 1))
+    if (index < round.length - 1) later(1.8, () => start(index + 1))
     else
-      later(3, () => {
+      later(1.8, () => {
         party = true
         playSound(fanfare)
-        if (!paused) speak('太棒啦！全都找到啦！', 1.2)
       })
   }
 
@@ -121,7 +115,7 @@
     misses = 0
     hinting = false
     playSound(pop(at * 2))
-    if (!paused) reveal('看一看，大家都在哪里！', 0.4)
+    if (!paused) reveal(0.4)
   }
 
   /** 提示哪两张：已经翻开一张就提示另一张，否则随便一对 */
@@ -168,7 +162,7 @@
 {#if party}
   <Party
     friends={guests.map((id) => things[id])}
-    onpoke={(i) => sayHello(guests[i], things[guests[i]].name)}
+    onpoke={(i) => sayHello(guests[i], pop(i + 2))}
     {level}
     {...ending}
   />

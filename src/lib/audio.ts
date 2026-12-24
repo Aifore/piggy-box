@@ -27,11 +27,9 @@ export function initAudio() {
     addEventListener(type, wake, { capture: true, passive: true })
 
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) {
-      stopSpeaking()
-      // playback 模式下切到后台还会继续响，要主动停
-      void ctx?.suspend().catch(() => {})
-    } else void ctx?.resume().catch(() => {})
+    // playback 模式下切到后台还会继续响，要主动停
+    if (document.hidden) void ctx?.suspend().catch(() => {})
+    else void ctx?.resume().catch(() => {})
   })
 }
 
@@ -44,38 +42,8 @@ export function playSound(sound: Sound, delay = 0) {
 /** 声音时钟（秒），打拍子用。还不能出声时返回 null */
 export const audioClock = () => (ctx?.state === 'running' ? ctx.currentTime : null)
 
-let pending: ReturnType<typeof setTimeout> | undefined
-
-/** 用系统的中文语音说一句话。新的一句会打断旧的，连续点击时只说最后一个。 */
-export function speak(text: string, delay = 0) {
-  if (!settings.voice || !('speechSynthesis' in window)) return
-  stopSpeaking()
-  const say = () => {
-    const voices = speechSynthesis.getVoices()
-    const chinese =
-      voices.find((v) => /^zh[-_](CN|Hans)/i.test(v.lang)) ?? voices.find((v) => /^zh/i.test(v.lang))
-    // 设备上没有中文语音时宁可不说，也不要用外语腔念
-    if (voices.length > 0 && !chinese) return
-    const words = new SpeechSynthesisUtterance(text)
-    words.lang = 'zh-CN'
-    if (chinese) words.voice = chinese
-    words.rate = 0.9
-    words.pitch = 1.2
-    speechSynthesis.speak(words)
-  }
-  // 不延迟时必须同步调用：iOS 要求第一次说话发生在点击事件里
-  if (delay > 0) pending = setTimeout(say, delay * 1000)
-  else say()
-}
-
-/** 说名字；是动物的话先叫一声 */
-export function sayHello(id: string, name: string) {
-  const call = (calls as Partial<Record<string, Sound>>)[id]
-  if (call) playSound(call)
-  speak(name, call ? 0.8 : 0)
-}
-
-export function stopSpeaking() {
-  clearTimeout(pending)
-  if ('speechSynthesis' in window) speechSynthesis.cancel()
+/** 是动物就叫一声；不是的话放 otherwise */
+export function sayHello(id: string, otherwise?: Sound) {
+  const sound = (calls as Partial<Record<string, Sound>>)[id] ?? otherwise
+  if (sound) playSound(sound)
 }

@@ -2,7 +2,7 @@
   import { untrack } from 'svelte'
   import { animals } from '../../art/animals'
   import { paintIds, toyImage } from '../../art/toys'
-  import { playSound, sayHello, speak } from '../../lib/audio'
+  import { playSound, sayHello } from '../../lib/audio'
   import { calls, ding, fanfare, honk, hum, pop, twinkle } from '../../lib/synth'
   import { createReminder, createTimers, whileAwake } from '../../lib/timers.svelte'
   import Party from '../../shell/Party.svelte'
@@ -55,40 +55,19 @@
   const side = $derived<Side | undefined>(order[looked])
   /** 看过了，而且不用再看 */
   const seen = (at: Side) => looked > 0 && at !== side
-  const asks = ['过马路前，先看看左边！', '再看看右边！', '最后再看一次左边！']
 
   const later = createTimers()
-  const reminder = createReminder(
-    later,
-    (count) => {
-      hint = true
-      if (count < 3) say()
-    },
-    7,
-  )
-
-  function say(delay = 0) {
-    if (paused) return
-    if (step === 'look') {
-      if (side) speak(asks[looked], delay)
-    }
-    else if (step === 'press') speak('按一下灯杆上的按钮，绿灯才会亮哦！', delay)
-    else if (step === 'go')
-      speak(lights ? `绿灯亮啦！点一点${animal.name}，过马路吧！` : `没有车啦！点一点${animal.name}，过马路吧！`, delay)
-  }
+  const reminder = createReminder(later, () => (hint = true), 7)
 
   let running = false
   whileAwake(
     () => paused,
-    (first) => {
+    () => {
       if (party) return
       if (!running) {
         running = true
-        begin(first ? 1.3 : 0.5)
-      } else if (step === 'look' || step === 'press' || step === 'go') {
-        say(0.5)
-        reminder.restart()
-      }
+        begin()
+      } else if (step === 'look' || step === 'press' || step === 'go') reminder.restart()
     },
     () => reminder.stop(),
   )
@@ -98,20 +77,14 @@
     nextId++
   }
 
-  function begin(delay: number) {
+  function begin() {
     step = 'wait'
     looked = 0
     facing = null
     hint = false
-    speak(
-      lights
-        ? `${animal.name}要去${place.name}。红灯停，我们等一等！`
-        : `${animal.name}要去${place.name}。这里没有红绿灯，要小心哦！`,
-      delay,
-    )
     for (let at = 0, lane: 0 | 1 = 0; at <= FLOW; at += 1, lane = lane ? 0 : 1) later(at, () => launch(lane, 'pass'))
     if (trip.kind === 'light') halt(FLOW + PASS - 0.6)
-    else if (trip.kind === 'button') later(2.6 + delay, () => ready('press'))
+    else if (trip.kind === 'button') later(2.6, () => ready('press'))
     else later(FLOW + PASS, () => ready('look'))
   }
 
@@ -130,7 +103,6 @@
     hint = false
     reminder.stop()
     playSound(pop(4))
-    speak('按好啦，等绿灯亮！')
     halt(PASS)
   }
 
@@ -138,7 +110,6 @@
     step = next
     hint = false
     if (next === 'go') playSound(ding)
-    say(0.4)
     if (!paused) reminder.restart()
   }
 
@@ -148,7 +119,6 @@
     if (at !== side) {
       playSound(hum)
       hint = true
-      say(0.3)
       reminder.restart()
       return
     }
@@ -158,12 +128,8 @@
     hint = false
     playSound(pop(turn * 2))
     reminder.restart()
-    speak(turn === 1 ? '左边没有车！' : turn === 2 ? '右边也没有车！' : '左边还是没有车！')
-    if (turn < order.length) {
-      later(1.6, () => step === 'look' && looked === turn && say())
-      return
-    }
-    later(1.5, () => {
+    if (turn < order.length) return
+    later(1.2, () => {
       facing = null
       ready('go')
     })
@@ -177,18 +143,13 @@
       if (step !== 'wait') {
         playSound(hum)
         hint = true
-        say(0.3)
-      } else {
-        playSound(honk)
-        speak(lights ? '红灯停，绿灯行，再等一等！' : '有车开过来，再等一等！', 0.4)
-      }
+      } else playSound(honk)
       return
     }
     if (step !== 'go') return
     step = 'walk'
     hint = false
     reminder.stop()
-    speak('走斑马线，一、二、一！')
     for (let i = 0; i < 6; i++) later(0.1 + i * 0.4, () => playSound(twinkle(i / 7)))
     later(2.7, arrive)
   }
@@ -197,19 +158,17 @@
     step = 'there'
     for (const car of cars) car.mode = 'leave'
     playSound(calls[trip.animal])
-    speak(`安全到${place.name}啦！`, 0.9)
     if (index < round.length - 1)
-      later(3.6, () => {
+      later(2.4, () => {
         index++
         cars = []
-        begin(0.4)
+        begin()
       })
     else
-      later(3.6, () => {
+      later(2.4, () => {
         party = true
         cars = []
         playSound(fanfare)
-        if (!paused) speak('太棒啦！你会过马路啦！真的过马路，要牵好大人的手哦！', 1.2)
       })
   }
 </script>
@@ -298,7 +257,7 @@
 {#if party}
   <Party
     friends={round.map((t) => animals[t.animal])}
-    onpoke={(i) => sayHello(round[i].animal, animals[round[i].animal].name)}
+    onpoke={(i) => sayHello(round[i].animal)}
     {level}
     {...ending}
   />

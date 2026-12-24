@@ -1,6 +1,6 @@
 <script lang="ts">
   import { baking, bakingIds, type BakingId } from '../../art/baking'
-  import { playSound, speak } from '../../lib/audio'
+  import { playSound } from '../../lib/audio'
   import { atRest, centerOf, Drags, flyTo, type DragItem } from '../../lib/drags'
   import { shuffle } from '../../lib/shuffle'
   import { bloop, ding, pop, scrub } from '../../lib/synth'
@@ -14,11 +14,8 @@
   }
   type Step = 'add' | 'stir' | 'bake' | 'baking' | 'baked'
 
-  const asks: Partial<Record<Step, string>> = {
-    add: '来做蛋糕吧！把材料放进大碗里！',
-    stir: '搅一搅，搅一搅，转圈圈！',
-    bake: '按一下按钮，把蛋糕烤熟吧！',
-  }
+  /** 要孩子动手的几步，停下来就提示 */
+  const active: readonly Step[] = ['add', 'stir', 'bake']
 
   let step = $state<Step>('add')
   let items = $state<Item[]>(shuffle(bakingIds).map((id) => ({ id, ...atRest() })))
@@ -31,25 +28,18 @@
   const added = $derived(items.filter((item) => item.state === 'done').map((item) => item.id))
 
   const later = createTimers()
-  const reminder = createReminder(later, (count) => {
-    hint = true
-    if (count < 2) speak(asks[step] ?? '')
-  })
+  const reminder = createReminder(later, () => (hint = true))
 
-  function enter(next: Step, delay: number) {
+  function enter(next: Step) {
     step = next
     hint = false
-    if (paused || !asks[next]) {
-      reminder.stop()
-      return
-    }
-    speak(asks[next], delay)
-    reminder.restart()
+    if (paused || !active.includes(next)) reminder.stop()
+    else reminder.restart()
   }
 
   whileAwake(
     () => paused,
-    (first) => enter(step, first ? 1.2 : 0.5),
+    () => enter(step),
     () => {
       reminder.stop()
       drags.cancelAll()
@@ -78,9 +68,8 @@
     flyTo(item, element, centerOf(bowl!))
     item.state = 'done'
     playSound(pop(added.length))
-    speak(baking[item.id].name)
     reminder.restart()
-    if (added.length === items.length) enter('stir', 1.2)
+    if (added.length === items.length) enter('stir')
   }
 
   let last: { x: number; y: number } | null = null
@@ -108,8 +97,7 @@
     last = null
     spoon = { x: 0, y: 0 }
     playSound(pop(6))
-    speak('搅得真匀！')
-    enter('bake', 1.6)
+    enter('bake')
   }
 
   function onpointerdown(event: PointerEvent) {
@@ -121,15 +109,13 @@
 
   function bake() {
     if (paused || step !== 'bake') return
-    enter('baking', 0)
+    enter('baking')
     playSound(pop(3))
-    speak('蛋糕慢慢长高啦！', 0.6)
     later(3.6, () => {
       step = 'baked'
       playSound(ding)
-      speak('叮！蛋糕烤好啦，真香！', 0.6)
     })
-    later(6.6, ondone)
+    later(5.4, ondone)
   }
 </script>
 

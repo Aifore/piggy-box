@@ -1,6 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte'
-  import { playSound, speak } from '../../lib/audio'
+  import { playSound } from '../../lib/audio'
   import { atRest, centerOf, Drags, flyTo, type DragItem } from '../../lib/drags'
   import { bloop, fanfare, hum, pop } from '../../lib/synth'
   import { createReminder, createTimers, whileAwake } from '../../lib/timers.svelte'
@@ -35,23 +35,18 @@
     return round[at].toys.map((toy) => ({ toy, turn: Math.random() * 28 - 14, ...atRest() }))
   }
 
-  const where = (toy: Toy) => `${toy.name}要放进${board.boxes[toy.box].name}`
-
   const later = createTimers()
-  const reminder = createReminder(later, (count) => {
+  const reminder = createReminder(later, () => {
     const next = items.find((item) => item.state === 'ready')
     if (!next || items.some((item) => item.state === 'held')) return
     next.hops++
     hint = next.toy.box
-    if (count < 2) speak(`${where(next.toy)}哦！`)
   })
 
   whileAwake(
     () => paused,
-    (first) => {
-      if (party || complete) return
-      speak(board.ask, first ? 1.3 : 0.5)
-      reminder.restart()
+    () => {
+      if (!party && !complete) reminder.restart()
     },
     () => {
       reminder.stop()
@@ -84,10 +79,8 @@
       shaking = nearest.box
       later(0.6, () => (shaking = null))
       if (++mistakes >= 2) hint = item.toy.box
-      speak(where(item.toy), 0.4)
       return false
     },
-    tap: (item) => speak(item.toy.name),
   })
 
   function store(item: Item, element: HTMLElement) {
@@ -96,23 +89,18 @@
     hint = null
     mistakes = 0
     playSound(pop(away.length))
-    speak(item.toy.name, 0.1)
     if (!complete) {
       reminder.restart()
       return
     }
     reminder.stop()
     drags.cancelAll()
-    later(1.4, () => {
-      playSound(pop(7))
-      speak(['收好啦，真整齐！', '你真会分！', '全都回家啦！'][index % 3])
-    })
-    if (index < round.length - 1) later(3.4, () => start(index + 1))
+    later(0.9, () => playSound(pop(7)))
+    if (index < round.length - 1) later(2.2, () => start(index + 1))
     else
-      later(3.4, () => {
+      later(2.2, () => {
         party = true
         playSound(fanfare)
-        if (!paused) speak('太棒啦！房间干干净净！', 1.2)
       })
   }
 
@@ -122,9 +110,7 @@
     mistakes = 0
     hint = null
     playSound(pop(at))
-    if (paused) return
-    speak(board.ask, 0.5)
-    reminder.restart()
+    if (!paused) reminder.restart()
   }
 </script>
 
@@ -163,6 +149,8 @@
         class={['box', { small: box.small, hint: hint === i, shaking: shaking === i }]}
         style="--paint:{box.paint}"
         data-box={i}
+        role="group"
+        aria-label={box.name}
         bind:this={boxes[i]}
       >
         <div class="inside">
@@ -179,7 +167,7 @@
 </div>
 
 {#if party}
-  <Party friends={guests} onpoke={(i) => speak(guests[i].name)} {level} {...ending} />
+  <Party friends={guests} onpoke={(i) => playSound(pop(i + 2))} {level} {...ending} />
 {/if}
 
 <style>

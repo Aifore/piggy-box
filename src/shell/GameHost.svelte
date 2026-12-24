@@ -1,9 +1,10 @@
 <script lang="ts">
-  import { onDestroy, untrack } from 'svelte'
+  import { untrack } from 'svelte'
   import type { Game } from '../games/types'
-  import { speak, stopSpeaking } from '../lib/audio'
-  import { finishLevel, levelName } from '../lib/levels.svelte'
+  import { playSound } from '../lib/audio'
+  import { finishLevel } from '../lib/levels.svelte'
   import { router } from '../lib/router.svelte'
+  import { pop } from '../lib/synth'
   import Levels from './Levels.svelte'
   import Piggy from './Piggy.svelte'
 
@@ -20,15 +21,18 @@
   function play(next: number) {
     level = next
     turn++
-    // 在点击里直接说话，iOS 才会允许；游戏自己的开场白会等它说完
-    speak(`${levelName(next)}！`)
+    playSound(pop(next + 1))
   }
 
-  const exit = () => router.home()
-  onDestroy(stopSpeaking)
+  /** 一层一层往回退：游戏里回到选关，选关时回到首页 */
+  function back() {
+    if (level === null) return router.home()
+    level = null
+    playSound(pop(0))
+  }
 </script>
 
-<svelte:window onkeydown={(event) => event.key === 'Escape' && exit()} />
+<svelte:window onkeydown={(event) => event.key === 'Escape' && !paused && back()} />
 
 <main inert={paused}>
   {#if level === null}
@@ -43,7 +47,6 @@
           {level}
           onfinish={() => finishLevel(game.id, level!)}
           onplay={play}
-          onexit={exit}
         />
       {/key}
     {:catch}
@@ -54,8 +57,17 @@
     {/await}
   {/if}
 
-  <button class="home" onclick={exit} aria-label="回首页">
-    <svg viewBox="0 0 48 48"><path d="M7 24 24 9l17 15M12 21v18h24V21" /></svg>
+  <button class="home" onclick={back} aria-label={level === null ? '回首页' : '返回选关'}>
+    <svg viewBox="0 0 48 48">
+      {#if level === null}
+        <path d="M7 24 24 9l17 15M12 21v18h24V21" />
+      {:else}
+        <!-- 六个小格子，就是选关画面的样子 -->
+        <g class="stones">
+          {#each [10, 24, 38] as x}{#each [16, 32] as y}<rect x={x - 5} y={y - 5} width="10" height="10" rx="3" />{/each}{/each}
+        </g>
+      {/if}
+    </svg>
   </button>
 </main>
 
@@ -65,9 +77,10 @@
     inset: 0;
   }
 
+  /* 庆祝画面（z-index 2）盖上来时也要点得到 */
   .home {
     position: absolute;
-    z-index: 1;
+    z-index: 3;
     top: calc(var(--safe-top) + 12px);
     left: calc(var(--safe-left) + 12px);
     width: 64px;
@@ -91,6 +104,11 @@
     stroke-width: 6;
     stroke-linecap: round;
     stroke-linejoin: round;
+  }
+
+  .home .stones {
+    fill: #e2683f;
+    stroke: none;
   }
 
   .message {

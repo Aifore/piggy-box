@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { LEVELS } from '../lib/levels.svelte'
+  import { levelName, LEVELS } from '../lib/levels.svelte'
 
   /** 一关结束时的庆祝，各个游戏通用 */
   let {
@@ -9,7 +9,6 @@
     level,
     onfinish,
     onplay,
-    onexit,
   }: {
     /** 站出来跳舞的动物、食物等 */
     friends: readonly { name: string; image: string }[]
@@ -19,7 +18,6 @@
     level: number
     onfinish: () => void
     onplay: (level: number) => void
-    onexit: () => void
   } = $props()
 
   onMount(() => onfinish())
@@ -48,18 +46,19 @@
     {/each}
   </div>
 
-  <!-- 晚一点才出现，免得孩子还在连续点的时候误触 -->
-  <div class="next">
-    <button class="round again" onclick={() => onplay(level)} aria-label="再玩一次">
-      <svg viewBox="0 0 48 48"><path d="M37 16A16 16 0 1 0 40 27M38 7v10H28" /></svg>
+  <!-- 晚一点才出现，免得孩子还在连续点的时候误触。第一关没有上一关，最后一关没有下一关，空着位置 -->
+  <div class="turn">
+    <button class={['round', { none: level === 0 }]} onclick={() => onplay(level - 1)} aria-label="上一关">
+      <svg viewBox="0 0 48 48"><path d="M40 24H9M22 11 9 24l13 13" /></svg>
     </button>
-    {#if level < LEVELS - 1}
-      <button class="round forward" onclick={() => onplay(level + 1)} aria-label="下一关">
-        <svg viewBox="0 0 48 48"><path d="M8 24h31M26 11l13 13-13 13" /></svg>
-      </button>
-    {/if}
-    <button class="round" onclick={onexit} aria-label="回首页">
-      <svg viewBox="0 0 48 48"><path d="M7 24 24 9l17 15M12 21v18h24V21" /></svg>
+    <button class="star" onclick={() => onplay(level)} aria-label="{levelName(level)}，再玩一次">
+      <svg viewBox="0 0 100 100">
+        <path d="M50 8 63 36 94 40 71 61 77 92 50 77 23 92 29 61 6 40 37 36Z" />
+        <text x="50" y="68">{level + 1}</text>
+      </svg>
+    </button>
+    <button class={['round forward', { none: level === LEVELS - 1 }]} onclick={() => onplay(level + 1)} aria-label="下一关">
+      <svg viewBox="0 0 48 48"><path d="M8 24h31M26 11l13 13-13 13" /></svg>
     </button>
   </div>
 </div>
@@ -104,8 +103,9 @@
     transition: transform 0.15s;
   }
 
-  .next {
+  .turn {
     display: flex;
+    align-items: center;
     gap: 5vmin;
     animation: rise 0.6s 2s cubic-bezier(0.3, 1.6, 0.5, 1) backwards;
   }
@@ -114,13 +114,12 @@
     width: clamp(84px, 17vmin, 130px);
     aspect-ratio: 1;
     border-radius: 50%;
-    background: #ff9d5c;
-    box-shadow: 0 7px 0 #d9742f;
-  }
-
-  .round.again {
     background: #6cb8ff;
     box-shadow: 0 7px 0 #3f8ad6;
+  }
+
+  .round.none {
+    visibility: hidden;
   }
 
   .round.forward {
@@ -132,6 +131,33 @@
   .round:active {
     transform: translateY(5px);
     box-shadow: none;
+  }
+
+  .star {
+    width: clamp(92px, 19vmin, 146px);
+  }
+
+  .star:active {
+    transform: scale(0.93);
+  }
+
+  .star svg {
+    display: block;
+  }
+
+  .star path {
+    fill: #ffd033;
+    stroke: #fff;
+    stroke-width: 9;
+    stroke-linejoin: round;
+    paint-order: stroke fill;
+  }
+
+  .star text {
+    fill: var(--ink);
+    font-size: 36px;
+    font-weight: 800;
+    text-anchor: middle;
   }
 
   .round svg {

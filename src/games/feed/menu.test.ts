@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { colorIds, foodIds, foods } from '../../art/foods'
 import { LEVELS } from '../../lib/levels.svelte'
-import { accepts, askFor, makeRound, MAX_TABLE, praise, redirect, slotsOf } from './menu'
+import { accepts, askFor, makeRound, MAX_TABLE, slotsOf } from './menu'
 
 const rounds = Array.from({ length: 300 }, (_, i) => makeRound(i % LEVELS))
 
@@ -41,19 +41,12 @@ test('两种食物各要几个：吃够一种就不再要，气泡里分开亮',
   expect(accepts(wish, 'apple', ['apple', 'apple'])).toBe(false)
   expect(accepts(wish, 'corn', ['apple', 'apple'])).toBe(true)
   expect(slotsOf(wish, ['corn']).map((slot) => slot.got)).toEqual([false, false, true])
-  expect(redirect(wish, 'apple')).toBe('苹果吃够啦，还想吃别的。')
-  expect(praise(wish, 'corn', 3)).toBe('两个苹果和一根玉米，真好吃！')
   for (const { wish } of rounds.flat())
     if (wish.kind === 'pair') expect(wish.parts[0].food).not.toBe(wish.parts[1].food)
 })
 
-test('说的话用对“两”和量词', () => {
+test('名字里用对“两”和量词', () => {
   const carrots = { kind: 'food', food: 'carrot', count: 2 } as const
   expect(askFor(carrots)).toBe('小猪想吃两根胡萝卜！')
-  expect(praise(carrots, 'carrot', 1)).toBe('一！')
-  expect(praise(carrots, 'carrot', 2)).toBe('二！两根胡萝卜，真好吃！')
   expect(askFor({ kind: 'color', color: 'red', count: 1 })).toBe('小猪想吃红色的！')
-  expect(redirect({ kind: 'color', color: 'red', count: 1 }, 'banana')).toBe(
-    '这是黄色的香蕉，小猪想吃红色的。',
-  )
 })

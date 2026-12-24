@@ -1,7 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte'
   import { animals, type AnimalId } from '../../art/animals'
-  import { playSound, speak } from '../../lib/audio'
+  import { playSound } from '../../lib/audio'
   import { fanfare, hum, instruments, pop, puff } from '../../lib/synth'
   import { createReminder, createTimers, whileAwake } from '../../lib/timers.svelte'
   import { creamIds, creams, describe, isCream, missing, toppingIds, toppings, type CreamId, type Order, type Tool, type ToppingId } from './order'
@@ -26,9 +26,6 @@
 
   const tiers = $derived(cakes[layers])
 
-  const nameOf = (tool: Tool) =>
-    tool === 'candle' ? '蜡烛' : isCream(tool) ? creams[tool].name : toppings[tool].name
-
   const candlePaints = ['#6cb8ff', '#ff8fb1', '#7ddc7a', '#ffc24d', '#b79bff']
   const MOST = 40
   const CANDLES = 8
@@ -50,35 +47,14 @@
   /** 可以点绿色的勾了 */
   const ready = $derived(order ? !lacking : decorated)
   /** 提示用哪样工具；自由发挥时，一开始哪种奶油都行 */
-  const wanted = (id: Tool) => hint && (lacking ? lacking.tool === id : !ready && isCream(id))
+  const wanted = (id: Tool) => hint && (lacking ? lacking === id : !ready && isCream(id))
 
   const later = createTimers()
-  const reminder = createReminder(later, (count) => {
-    hint = true
-    if (count < 2) ask()
-  })
-
-  function ask(delay = 0) {
-    speak(
-      singing
-        ? '点一点小火苗，把蜡烛吹灭吧！'
-        : lacking
-          ? decorated
-            ? `还要${lacking.words}哦！`
-            : `${animals[guest].name}来买蛋糕啦！${order && describe(order)}！`
-        : ready
-          ? '装饰好了，就点一点绿色的勾勾！'
-          : '选一种奶油，抹在蛋糕上吧！',
-      delay,
-    )
-  }
+  const reminder = createReminder(later, () => (hint = true))
 
   whileAwake(
     () => paused,
-    (first) => {
-      ask(first ? 0.4 : 0.5)
-      reminder.restart()
-    },
+    () => reminder.restart(),
     () => {
       reminder.stop()
       fingers.clear()
@@ -90,7 +66,6 @@
     tool = next
     hint = false
     playSound(pop(2))
-    speak(nameOf(next))
     reminder.restart()
   }
 
@@ -151,7 +126,6 @@
     if (lacking) {
       playSound(hum)
       hint = true
-      ask(0.3)
       reminder.restart()
       return
     }
@@ -161,16 +135,13 @@
     reminder.stop()
     if (candles.length === 0)
       candles = [165, 200, 235].map((x) => ({ id: nextId++, ...plant(tiers, x), lit: true }))
-    speak('蜡烛亮啦，一起唱歌吧！')
-    let at = 2.4
+    let at = 1
     for (const [note, beats] of song) {
       later(at, () => singing && !paused && playSound(instruments.xylophone(note)))
       at += beats * 0.42
     }
     later(at + 0.4, () => {
-      if (paused || candles.every((candle) => !candle.lit)) return
-      ask()
-      reminder.restart()
+      if (!paused && candles.some((candle) => candle.lit)) reminder.restart()
     })
   }
 
@@ -183,8 +154,7 @@
     blown = true
     reminder.stop()
     later(0.4, () => playSound(fanfare))
-    speak('呼——蜡烛吹灭啦！', 0.5)
-    later(3, ondone)
+    later(2.2, ondone)
   }
   let blown = $state(false)
 </script>
@@ -249,7 +219,7 @@
 
   {#if order && !singing && !blown}
     <!-- 点单的小卡片，照着做 -->
-    <button class="order" aria-label="再听一遍要什么" onclick={() => !paused && speak(`${describe(order)}！`)}>
+    <div class="order" role="img" aria-label="{animals[guest].name}点的蛋糕：{describe(order)}">
       <span class="what">
         <img src={animals[guest].image} alt="" draggable="false" />
         <svg viewBox="{tiers[0].x - 8} {tiers[layers - 1].y - 10} {tiers[0].width + 16} {392 - tiers[layers - 1].y}">
@@ -268,7 +238,7 @@
           {/each}
         </span>
       {/if}
-    </button>
+    </div>
   {/if}
 
   <div class="tools" inert={singing || blown}>

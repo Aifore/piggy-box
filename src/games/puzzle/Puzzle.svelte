@@ -8,7 +8,7 @@
 <script lang="ts">
   import { untrack } from 'svelte'
   import { pictures } from '../../art/pictures'
-  import { playSound, speak } from '../../lib/audio'
+  import { playSound } from '../../lib/audio'
   import { atRest, centerOf, Drags, flyTo, type DragItem } from '../../lib/drags'
   import { bloop, fanfare, hum, pop } from '../../lib/synth'
   import { createReminder, createTimers, whileAwake } from '../../lib/timers.svelte'
@@ -42,29 +42,22 @@
   }
 
   const later = createTimers()
-  const reminder = createReminder(later, (count) => {
+  const reminder = createReminder(later, () => {
     const next = items.find((item) => item.state === 'ready')
     if (!next || items.some((item) => item.state === 'held')) return
     hint = next.at
-    if (count < 2) speak('这一块要放在哪里呀？')
   })
 
   whileAwake(
     () => paused,
-    (first) => {
-      if (party || complete) return
-      ask(first ? 1.3 : 0.5)
+    () => {
+      if (!party && !complete) reminder.restart()
     },
     () => {
       reminder.stop()
       drags.cancelAll()
     },
   )
-
-  function ask(delay: number) {
-    speak(`一起来拼${picture.name}吧！`, delay)
-    reminder.restart()
-  }
 
   /** 第 at 块在画板上的中心 */
   function slot(at: number) {
@@ -104,7 +97,6 @@
       const onBoard = at.x > box.left && at.x < box.right && at.y > box.top && at.y < box.bottom
       if (onBoard) {
         playSound(hum)
-        speak('再试试别的地方！', 0.3)
         if (++misses >= 2) hint = item.at
       }
       return false
@@ -123,16 +115,12 @@
     }
     reminder.stop()
     drags.cancelAll()
-    later(0.5, () => {
-      playSound(pop(7))
-      speak(`拼好啦！是${picture.name}！`, 0.2)
-    })
-    if (index < round.length - 1) later(4, () => start(index + 1))
+    later(0.5, () => playSound(pop(7)))
+    if (index < round.length - 1) later(3, () => start(index + 1))
     else
-      later(3.6, () => {
+      later(3, () => {
         party = true
         playSound(fanfare)
-        if (!paused) speak('太棒啦！你是拼图小能手！', 1.2)
       })
   }
 
@@ -142,7 +130,7 @@
     misses = 0
     hint = -1
     playSound(pop(at))
-    if (!paused) ask(0.4)
+    if (!paused) reminder.restart()
   }
 
   function onclick(event: MouseEvent, item: Item) {
@@ -201,7 +189,7 @@
 {#if party}
   <Party
     friends={round.map((p) => pictures[p.picture])}
-    onpoke={(i) => speak(pictures[round[i].picture].name)}
+    onpoke={(i) => playSound(pop(i + 2))}
     {level}
     {...ending}
   />

@@ -1,8 +1,9 @@
 <script lang="ts">
   import { untrack } from 'svelte'
   import { animalIds, animals } from '../../art/animals'
-  import { sayHello, speak } from '../../lib/audio'
+  import { playSound, sayHello } from '../../lib/audio'
   import { shuffle } from '../../lib/shuffle'
+  import { fanfare } from '../../lib/synth'
   import Party from '../../shell/Party.svelte'
   import type { GameProps } from '../types'
   import Decorate from './Decorate.svelte'
@@ -18,7 +19,7 @@
 
   function celebrate() {
     scene = 'party'
-    if (!paused) speak('小动物们都来吃蛋糕啦！谢谢你！', 0.8)
+    playSound(fanfare)
   }
 </script>
 
@@ -29,7 +30,7 @@
 {:else}
   <Party
     friends={guests.map((id) => animals[id])}
-    onpoke={(i) => sayHello(guests[i], animals[guests[i]].name)}
+    onpoke={(i) => sayHello(guests[i])}
     {level}
     {...ending}
   />

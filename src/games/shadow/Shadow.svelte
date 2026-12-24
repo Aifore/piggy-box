@@ -1,7 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte'
   import { things, type ThingId } from '../../art/things'
-  import { playSound, sayHello, speak } from '../../lib/audio'
+  import { playSound, sayHello } from '../../lib/audio'
   import { atRest, centerOf, Drags, flyTo, type DragItem } from '../../lib/drags'
   import { bloop, fanfare, hum, pop } from '../../lib/synth'
   import { createTimers } from '../../lib/timers.svelte'
@@ -41,31 +41,22 @@
   const later = createTimers()
 
   let idleTimer: ReturnType<typeof setTimeout> | undefined
-  function waitForChild(reminders = 2) {
+  function waitForChild() {
     clearTimeout(idleTimer)
     idleTimer = later(HINT_AFTER, () => {
       if (paused || party || complete || pieces.some((p) => p.state === 'held')) return
       const next = pieces.find((p) => p.state === 'ready')!
       hint = next.id
-      if (reminders > 0) speak(`${things[next.id].name}的影子在哪里呀？`)
-      waitForChild(reminders - 1)
     })
   }
 
-  let started = false
   $effect(() => {
     const asleep = paused
     untrack(() => {
       if (asleep) {
         clearTimeout(idleTimer)
         drags.cancelAll()
-      } else {
-        if (!party && !complete) {
-          speak('帮大家找到自己的影子吧！', started ? 0.5 : 1.3)
-          waitForChild()
-        }
-        started = true
-      }
+      } else if (!party && !complete) waitForChild()
     })
   })
 
@@ -98,7 +89,7 @@
       if (nearest.length > 0) miss(piece, nearest[0].id)
       return false
     },
-    tap: (piece) => sayHello(piece.id, things[piece.id].name),
+    tap: (piece) => sayHello(piece.id),
   })
 
   function match(piece: Piece, element: HTMLElement) {
@@ -106,7 +97,7 @@
     piece.state = 'done'
     hint = null
     playSound(pop(matched.length * 2))
-    sayHello(piece.id, things[piece.id].name)
+    sayHello(piece.id)
     if (complete) finishBoard()
     else waitForChild()
   }
@@ -116,7 +107,6 @@
     piece.hops++
     shaking = wrong
     later(0.6, () => (shaking = null))
-    speak(`${things[piece.id].name}的影子在哪里呀？`, 0.4)
     if (++mistakes >= 2) hint = piece.id
   }
 
@@ -124,16 +114,12 @@
     clearTimeout(idleTimer)
     drags.cancelAll()
     if (index < round.length - 1) {
-      later(1.7, () => {
-        playSound(pop(4))
-        speak(['真棒！', '找对啦！', '好厉害！', '太好啦！'][index % 4])
-      })
-      later(3.2, () => startBoard(index + 1))
+      later(1.1, () => playSound(pop(7)))
+      later(2.2, () => startBoard(index + 1))
     } else {
       later(2.2, () => {
         party = true
         playSound(fanfare)
-        if (!paused) speak('太棒啦！影子都找到啦！', 1.2)
       })
     }
   }
@@ -195,7 +181,7 @@
 {#if party}
   <Party
     friends={guests.map((id) => things[id])}
-    onpoke={(i) => sayHello(guests[i], things[guests[i]].name)}
+    onpoke={(i) => sayHello(guests[i], pop(i + 2))}
     {level}
     {...ending}
   />

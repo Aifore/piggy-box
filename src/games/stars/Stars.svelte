@@ -7,8 +7,8 @@
 
 <script lang="ts">
   import { untrack } from 'svelte'
-  import { playSound, speak } from '../../lib/audio'
-  import { ding, fanfare, pop } from '../../lib/synth'
+  import { playSound } from '../../lib/audio'
+  import { ding, fanfare, hum, pop } from '../../lib/synth'
   import { createReminder, createTimers, whileAwake } from '../../lib/timers.svelte'
   import Party from '../../shell/Party.svelte'
   import type { GameProps } from '../types'
@@ -16,7 +16,6 @@
 
   let { paused, level, ...ending }: GameProps = $props()
 
-  const numbers = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十', '十一', '十二', '十三', '十四']
   const sky = Array.from({ length: 46 }, () => ({
     x: Math.random() * 100,
     y: Math.random() * 100,
@@ -49,28 +48,20 @@
   )
 
   const later = createTimers()
-  const reminder = createReminder(later, (count) => {
-    if (complete) return
-    hint = true
-    if (count < 3) speak(`找一找，${numbers[lit]}号星星在哪里？`)
+  const reminder = createReminder(later, () => {
+    if (!complete) hint = true
   })
 
   whileAwake(
     () => paused,
-    (first) => {
-      if (party || complete) return
-      ask(first ? 1.3 : 0.5)
+    () => {
+      if (!party && !complete) reminder.restart()
     },
     () => {
       reminder.stop()
       release()
     },
   )
-
-  function ask(delay: number) {
-    speak(lit === 0 ? '从一号星星开始，一颗一颗连起来！' : `接下来是${numbers[lit]}号星星！`, delay)
-    reminder.restart()
-  }
 
   function release() {
     finger = null
@@ -96,13 +87,13 @@
       light()
       return
     }
-    // 点到了后面的星星：告诉孩子那是几号，再说要找几号
+    // 点到了后面的星星：它晃一晃，该找的那颗亮起来
     const other = points.findIndex((_, i) => i > lit && near(at, i, 40))
     if (other < 0) return
+    playSound(hum)
     wrong = other
     later(0.6, () => (wrong = null))
     hint = true
-    speak(`这是${numbers[other]}号，先找${numbers[lit]}号星星！`)
   }
 
   function onmove(event: PointerEvent) {
@@ -116,7 +107,6 @@
     lit++
     hint = false
     playSound(pop(lit - 1))
-    speak(numbers[lit - 1])
     if (!complete) {
       reminder.restart()
       return
@@ -126,14 +116,12 @@
     later(0.8, () => {
       shown = true
       playSound(ding)
-      speak(`哇，是${figure.name}！`, 0.5)
     })
-    if (index < round.length - 1) later(4.4, () => start(index + 1))
+    if (index < round.length - 1) later(3.6, () => start(index + 1))
     else
-      later(4.4, () => {
+      later(3.6, () => {
         party = true
         playSound(fanfare)
-        if (!paused) speak('太棒啦！你会数数啦！', 1.2)
       })
   }
 
@@ -142,7 +130,7 @@
     lit = 0
     shown = false
     hint = false
-    if (!paused) ask(0.4)
+    if (!paused) reminder.restart()
   }
 </script>
 
@@ -200,7 +188,7 @@
 {#if party}
   <Party
     friends={round.map((id) => ({ name: figures[id].name, image: figureImage(id) }))}
-    onpoke={(i) => speak(figures[round[i]].name)}
+    onpoke={(i) => playSound(pop(i + 2))}
     {level}
     {...ending}
   />

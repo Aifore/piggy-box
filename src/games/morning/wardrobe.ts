@@ -8,29 +8,26 @@ import { shuffle } from '../../lib/shuffle'
 
 /** 衣物，以及穿在小猪身上的位置（BigPig 的坐标） */
 export const wardrobe = {
-  boots: { name: '雨靴', verb: '穿上', image: boots, x: 66, y: 234, width: 168, height: 108 },
-  shirt: { name: '衣服', verb: '穿上', image: shirt, x: 48, y: 164, width: 204, height: 152 },
-  scarf: { name: '围巾', verb: '围上', image: scarf, x: 82, y: 160, width: 136, height: 124 },
-  hat: { name: '帽子', verb: '戴上', image: hat, x: 72, y: -44, width: 156, height: 150 },
+  boots: { name: '雨靴', image: boots, x: 66, y: 234, width: 168, height: 108 },
+  shirt: { name: '衣服', image: shirt, x: 48, y: 164, width: 204, height: 152 },
+  scarf: { name: '围巾', image: scarf, x: 82, y: 160, width: 136, height: 124 },
+  hat: { name: '帽子', image: hat, x: 72, y: -44, width: 156, height: 150 },
 } as const
 
 export type ClothesId = keyof typeof wardrobe
 export const clothesIds = Object.keys(wardrobe) as ClothesId[]
 
-/** 看天气穿衣服。wrong 里是今天用不上的，以及为什么 */
+/** 每种天气用不上的衣物：晴天不围围巾、不穿雨靴，下雨不围围巾 */
 export const weathers = {
-  sunny: {
-    tell: '今天太阳大大的，好热呀！',
-    wrong: { scarf: '太阳好晒，围围巾会出汗的！', boots: '地上干干的，不用穿雨靴！' },
-  },
-  rainy: { tell: '外面哗啦哗啦下雨啦！', wrong: { scarf: '围巾会淋湿的，今天不围啦！' } },
-  snowy: { tell: '外面下雪啦，好冷呀！', wrong: {} },
-} as const satisfies Record<string, { tell: string; wrong: Partial<Record<ClothesId, string>> }>
+  sunny: ['scarf', 'boots'],
+  rainy: ['scarf'],
+  snowy: [],
+} as const satisfies Record<string, readonly ClothesId[]>
 export type WeatherId = keyof typeof weathers
 export const weatherIds = Object.keys(weathers) as WeatherId[]
 
-export const whyNot = (weather: WeatherId | null, id: ClothesId): string | undefined =>
-  weather ? (weathers[weather].wrong as Partial<Record<ClothesId, string>>)[id] : undefined
+export const suits = (weather: WeatherId | null, id: ClothesId) =>
+  !weather || !(weathers[weather] as readonly ClothesId[]).includes(id)
 
 interface Plan {
   /** 牙齿上、身上各有几块脏 */
@@ -39,7 +36,7 @@ interface Plan {
   clothes: readonly ClothesId[]
   /** 混进几样不能穿的，逗孩子笑 */
   jokes: number
-  /** weather：看天气选；order：听指令，一件一件按顺序穿 */
+  /** weather：看天气选；order：照着卡片，一件一件按顺序穿 */
   rule?: 'weather' | 'order'
 }
 
@@ -67,7 +64,7 @@ export function makeOutfit(level: number, random: () => number = Math.random): O
   const silly = shuffle<FoodId>(['banana', 'carrot', 'corn', 'broccoli'], random).slice(0, jokes)
   return {
     weather,
-    wear: shuffle(clothes, random).filter((id) => !whyNot(weather, id)),
+    wear: shuffle(clothes, random).filter((id) => suits(weather, id)),
     inOrder: rule === 'order',
     rack: shuffle<ClothesId | FoodId>([...clothes, ...silly], random),
   }

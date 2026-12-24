@@ -7,7 +7,7 @@
   import { onMount, untrack } from 'svelte'
   import { animalIds, animals } from '../../art/animals'
   import { colors } from '../../art/foods'
-  import { playSound, speak } from '../../lib/audio'
+  import { playSound } from '../../lib/audio'
   import { keep, recall } from '../../lib/keep'
   import { calls, pop, swoosh, twinkle } from '../../lib/synth'
   import type { GameProps } from '../types'
@@ -80,7 +80,6 @@
     const observer = new ResizeObserver(grow)
     observer.observe(paper)
     void restore()
-    speak(book[page].say, 1.3)
 
     const hide = () => document.hidden && save(true)
     document.addEventListener('visibilitychange', hide)
@@ -282,10 +281,9 @@
     stamp = (stamp + 1) % animalIds.length
   }
 
-  function choose(next: Tool, name: string) {
+  function choose(next: Tool) {
     tool = next
     playSound(pop(2))
-    speak(name)
   }
 
   function clear() {
@@ -306,10 +304,8 @@
       place(previous.canvas, (previous.canvas.width / canvas.width) * side)
       page = previous.page
       previous = null
-      speak('拿回来啦！')
     } else {
       const next = (page + 1) % book.length
-      speak(book.length > 1 ? `换一张！${book[next].say}` : '换一张新的纸！')
       const old = { canvas: copy(canvas), page }
       sheets.set(page, old.canvas)
       flipping = true
@@ -343,7 +339,7 @@
     class="paper"
     bind:this={paper}
     role="img"
-    aria-label="画纸"
+    aria-label="画纸，{book[page].title}"
     onpointerdown={ondown}
     onpointermove={onmove}
     onpointerup={onup}
@@ -363,7 +359,7 @@
       <button
         aria-label={crayon.name}
         aria-pressed={tool === crayon.id}
-        onclick={() => choose(crayon.id, crayon.name)}
+        onclick={() => choose(crayon.id)}
       >
         <svg viewBox="0 0 60 60">
           <g transform="rotate(35 30 30)">
@@ -374,17 +370,17 @@
         </svg>
       </button>
     {/each}
-    <button aria-label="彩虹笔" aria-pressed={tool === 'rainbow'} onclick={() => choose('rainbow', '彩虹笔')}>
+    <button aria-label="彩虹笔" aria-pressed={tool === 'rainbow'} onclick={() => choose('rainbow')}>
       <svg viewBox="0 0 60 60" fill="none" stroke-width="7">
         <path d="M6 46a24 24 0 0 1 48 0" stroke="#ec4141" />
         <path d="M13 46a17 17 0 0 1 34 0" stroke="#ffc53d" />
         <path d="M20 46a10 10 0 0 1 20 0" stroke="#3d8fe8" />
       </svg>
     </button>
-    <button aria-label="小动物印章" aria-pressed={tool === 'stamp'} onclick={() => choose('stamp', '小动物印章')}>
+    <button aria-label="小动物印章" aria-pressed={tool === 'stamp'} onclick={() => choose('stamp')}>
       <img src={animals[animalIds[stamp]].image} alt="" draggable="false" />
     </button>
-    <button aria-label="橡皮" aria-pressed={tool === 'eraser'} onclick={() => choose('eraser', '橡皮')}>
+    <button aria-label="橡皮" aria-pressed={tool === 'eraser'} onclick={() => choose('eraser')}>
       <svg viewBox="0 0 60 60">
         <g transform="rotate(-35 30 30)">
           <rect x="6" y="18" width="48" height="25" rx="6" fill="#ff9fbd" />

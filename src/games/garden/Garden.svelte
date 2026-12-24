@@ -1,7 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte'
   import { foods, type FoodId } from '../../art/foods'
-  import { playSound, speak } from '../../lib/audio'
+  import { playSound } from '../../lib/audio'
   import { atRest, centerOf, Drags, type DragItem } from '../../lib/drags'
   import { bloop, fanfare, hum, pop, sprinkle, swoosh, twinkle } from '../../lib/synth'
   import { createReminder, createTimers, whileAwake } from '../../lib/timers.svelte'
@@ -20,15 +20,8 @@
   }
 
   const round = untrack(() => makeRound(level))
-  const signs = round.plots.some((plot) => plot.sign)
-  const asks: Partial<Record<Step, string>> = {
-    sow: signs ? '看看小牌子，上面画着什么，就种什么！' : '种子撒进土里吧！想种什么呀？',
-    water: '小种子渴啦，给它浇浇水吧！',
-    sun: '乌云挡住太阳啦，点一点，把乌云赶走！',
-    bugs: '毛毛虫来吃叶子啦，点一点，请它们回家！',
-    pick: '长好啦，把它们摘下来吧！',
-  }
-  const counts = ['一', '二', '三', '四', '五', '六']
+  /** 要孩子动手的几步，停下来就提示 */
+  const active: readonly Step[] = ['sow', 'water', 'sun', 'bugs', 'pick']
 
   let step = $state<Step>('sow')
   let plots = $state(round.plots)
@@ -49,29 +42,18 @@
     plots.findIndex((plot) => plot.stage === 0 && (plot.sign === null || plot.sign === food))
 
   const later = createTimers()
-  const reminder = createReminder(later, (count) => {
-    hint = true
-    if (count < 2) say()
-  })
+  const reminder = createReminder(later, () => (hint = true))
 
-  function say(delay = 0) {
-    const ask = asks[step]
-    if (ask && !paused) speak(ask, delay)
-  }
-
-  function enter(next: Step, delay = 0.4) {
+  function enter(next: Step) {
     step = next
     hint = false
-    if (paused || !asks[next]) reminder.stop()
-    else {
-      say(delay)
-      reminder.restart()
-    }
+    if (paused || !active.includes(next)) reminder.stop()
+    else reminder.restart()
   }
 
   whileAwake(
     () => paused,
-    (first) => enter(step, first ? 1.3 : 0.5),
+    () => enter(step),
     () => {
       reminder.stop()
       seeds.cancelAll()
@@ -117,34 +99,27 @@
   function plant(food: FoodId) {
     const at = nextFor(food)
     if (at >= 0) sow(at, food)
-    else if (step === 'sow') refuse(food)
+    else if (step === 'sow') refuse()
   }
 
-  function refuse(food: FoodId) {
+  /** 和牌子上画的不一样 */
+  function refuse() {
     playSound(hum)
-    const next = plots.find((plot) => plot.stage === 0)
-    if (next?.sign) speak(`这是${foods[food].name}，牌子上画的是${foods[next.sign].name}！`, 0.3)
     acted()
   }
 
   function sow(at: number, food: FoodId) {
     if (step !== 'sow' || !plots[at] || plots[at].stage !== 0) return
     const { sign } = plots[at]
-    if (sign && sign !== food) {
-      playSound(hum)
-      speak(`这块地要种${foods[sign].name}！`, 0.3)
-      acted()
-      return
-    }
+    if (sign && sign !== food) return refuse()
     plots[at].food = food
     plots[at].stage = 1
     const planted = plots.filter((plot) => plot.stage === 1).length
     playSound(pop(planted))
-    speak(`种下${foods[food].name}！`)
     acted()
     if (planted === plots.length) {
       seeds.cancelAll()
-      enter('water', 1.7)
+      enter('water')
     }
   }
 
@@ -185,14 +160,10 @@
     plot.stage = 2
     const sprouts = plots.filter((plot) => plot.stage === 2).length
     playSound(pop(sprouts + 1), 0.1)
-    if (sprouts < plots.length) {
-      speak('发芽啦！')
-      return
-    }
+    if (sprouts < plots.length) return
     watering.cancelAll()
     clouds = [true, true, true]
-    speak('全都发芽啦！')
-    later(0.9, () => enter('sun', 0.9))
+    later(0.9, () => enter('sun'))
     step = 'grow'
     reminder.stop()
   }
@@ -204,7 +175,6 @@
     acted()
     if (clouds.includes(true)) return
     enter('grow')
-    speak('太阳公公出来啦！', 0.5)
     // 一棵接一棵开花，再结果
     plots.forEach((plot, i) => {
       later(1.6 + i * 0.25, () => {
@@ -212,7 +182,7 @@
         playSound(twinkle(i / plots.length))
       })
     })
-    if (plots.some((plot) => plot.bug)) later(2.4 + plots.length * 0.25, () => enter('bugs', 0.2))
+    if (plots.some((plot) => plot.bug)) later(2.4 + plots.length * 0.25, () => enter('bugs'))
     else later(3.4, ripen)
   }
 
@@ -223,7 +193,7 @@
         playSound(pop(i + 2))
       }),
     )
-    later(0.5 + plots.length * 0.25, () => enter('pick', 0))
+    later(0.5 + plots.length * 0.25, () => enter('pick'))
   }
 
   function chase(at: number) {
@@ -233,12 +203,8 @@
     playSound(swoosh)
     playSound(pop(plots.filter((plot) => !plot.bug).length), 0.1)
     acted()
-    if (plots.some((plot) => plot.bug)) {
-      speak('毛毛虫再见！')
-      return
-    }
+    if (plots.some((plot) => plot.bug)) return
     enter('grow')
-    speak('毛毛虫都回家啦！')
     later(1.6, ripen)
   }
 
@@ -248,15 +214,12 @@
     plot.stage = 5
     basket.push(plot.food)
     playSound(pop(basket.length + 1))
-    speak(`${counts[basket.length - 1]}！`)
     acted()
     if (basket.length < plots.length) return
     enter('grow')
-    speak(`大丰收！一共${basket.length}个！`, 0.9)
-    later(3.6, () => {
+    later(2.2, () => {
       step = 'party'
       playSound(fanfare)
-      if (!paused) speak('太棒啦！你是能干的小农夫！', 1.2)
     })
   }
 
@@ -397,7 +360,7 @@
 {#if step === 'party'}
   <Party
     friends={guests.map((id) => foods[id])}
-    onpoke={(i) => speak(foods[guests[i]].name)}
+    onpoke={(i) => playSound(pop(i + 2))}
     {level}
     {...ending}
   />

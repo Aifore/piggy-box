@@ -1,27 +1,11 @@
 <script lang="ts">
   import type { Game } from '../games/types'
-  import { speak } from '../lib/audio'
   import { isFinished, levelName, LEVELS, suggestLevel } from '../lib/levels.svelte'
-  import { createReminder, createTimers, whileAwake } from '../lib/timers.svelte'
 
   /** 进游戏先选关。哪一关都能选，还没玩过的第一关会跳一跳 */
   let { game, paused, onchoose }: { game: Game; paused: boolean; onchoose: (level: number) => void } = $props()
 
   const suggested = $derived(suggestLevel(game.id))
-  const later = createTimers()
-  const ask = (delay = 0) =>
-    speak(suggested < 0 ? '想玩哪一关呀？点一个数字吧！' : `点一点跳起来的${suggested + 1}，开始玩吧！`, delay)
-  const reminder = createReminder(later, (count) => count < 2 && ask())
-
-  whileAwake(
-    () => paused,
-    (first) => {
-      // 首页刚念完游戏的名字
-      ask(first ? 1.3 : 0.5)
-      reminder.restart()
-    },
-    () => reminder.stop(),
-  )
 </script>
 
 <div class="levels">

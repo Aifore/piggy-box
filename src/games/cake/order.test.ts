@@ -11,10 +11,10 @@ test('照着提示一步步做，一定做得完', () => {
       expect(order.creams).toHaveLength(plans[level].layers)
       expect(describe(order)).not.toMatch(/undefined|，，/)
       const { creams, topping, toppings } = order
-      expect(missing(order, [], [], 0)?.tool).toBe(creams[0])
+      expect(missing(order, [], [], 0)).toBe(creams[0])
       const placed = topping ? Array(toppings).fill({ topping }) : []
-      if (topping) expect(missing(order, creams, placed.slice(1), 9)?.tool).toBe(topping)
-      if (order.candles) expect(missing(order, creams, placed, order.candles - 1)?.tool).toBe('candle')
+      if (topping) expect(missing(order, creams, placed.slice(1), 9)).toBe(topping)
+      if (order.candles) expect(missing(order, creams, placed, order.candles - 1)).toBe('candle')
       // 多放一些也算
       expect(missing(order, creams, [...placed, ...placed], order.candles + 2)).toBeNull()
     }

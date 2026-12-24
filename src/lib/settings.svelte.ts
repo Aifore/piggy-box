@@ -2,12 +2,11 @@ const KEY = 'piggy-box:settings'
 
 export interface Settings {
   sound: boolean
-  voice: boolean
   /** 每次最多玩几分钟，0 表示不限 */
   limitMinutes: number
 }
 
-const defaults: Settings = { sound: true, voice: true, limitMinutes: 0 }
+const defaults: Settings = { sound: true, limitMinutes: 0 }
 
 function load(): Settings {
   try {

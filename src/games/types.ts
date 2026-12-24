@@ -9,14 +9,12 @@ export interface GameProps {
   onfinish: () => void
   /** 去玩某一关，重玩这一关也用它 */
   onplay: (level: number) => void
-  /** 回到首页 */
-  onexit: () => void
 }
 
 export interface Game {
   /** 与目录名一致，也是地址里的 #/id */
   id: string
-  /** 首页显示并朗读的名字 */
+  /** 首页显示的名字 */
   name: string
   /** 首页排序，小的在前 */
   order: number
