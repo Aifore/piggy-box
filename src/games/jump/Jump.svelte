@@ -2,26 +2,32 @@
   import { onMount, untrack } from 'svelte'
   import { playSound, sayHello } from '../../lib/audio'
   import { patience } from '../../lib/levels.svelte'
-  import { bloop, caw, fanfare, munch, pop, twinkle } from '../../lib/synth'
+  import { bloop, caw, ding, fanfare, hum, munch, pop, splash, swoosh, twinkle } from '../../lib/synth'
   import { createReminder, createTimers, whileAwake } from '../../lib/timers.svelte'
   import Party from '../../shell/Party.svelte'
   import type { GameProps } from '../types'
   import { Painter } from './painter'
-  import { pictures, plans, World, type Happening, type ThingId } from './world'
+  import { plans } from './plans'
+  import { pictures, World, type Happening, type ThingId, type Wish } from './world'
 
   let { paused, level, ...ending }: GameProps = $props()
 
   let canvas: HTMLCanvasElement
   let world: World | undefined
-  let wanted = $state.raw<readonly ThingId[]>([])
-  let found = $state.raw<readonly ThingId[]>([])
+  const plan = untrack(() => plans[level])
+  /** 藏起来的只给看影子，自己去找；照着牌子顶的要看清楚是什么 */
+  const shadowy = plan.kind === 'hide' || plan.kind === 'walk'
+  let wish = $state.raw<readonly Wish[]>([])
+  let guests = $state.raw<readonly ThingId[]>([])
+  /** 第几题，换题时牌子重新弹出来 */
+  let turn = $state(0)
   let party = $state(false)
   let step = 0
   /** 找齐了，等着庆祝 */
   let done = false
 
   const later = createTimers()
-  const reminder = createReminder(later, () => world?.hint(), untrack(() => patience(level)))
+  const reminder = createReminder(later, (count) => world?.hint(count), untrack(() => patience(level)))
 
   whileAwake(
     () => paused,
@@ -35,10 +41,13 @@
   )
 
   onMount(() => {
-    const game = new World(canvas.clientWidth, canvas.clientHeight, plans[level])
-    const painter = new Painter(canvas, game.wanted)
+    const game = new World(canvas.clientWidth, canvas.clientHeight, plan)
+    // 砖块上画的可能比要找的多
+    const labels = game.bricks.flatMap((b) => b.label ?? [])
+    const painter = new Painter(canvas, [...new Set([...game.guests, ...labels])])
     world = game
-    wanted = game.wanted
+    guests = game.guests
+    wish = game.wish.map((w) => ({ ...w }))
 
     const fit = () => {
       const { clientWidth: width, clientHeight: height } = canvas
@@ -68,21 +77,37 @@
   })
 
   function respond(game: World, happening: Happening) {
-    if (happening.type === 'eat') playSound(munch)
-    if (happening.type === 'star') playSound(twinkle(0.95))
-    if (happening.type === 'crow') playSound(caw)
-    if (happening.type !== 'knock') return
-    if (happening.empty) return playSound(bloop)
-    playSound(pop(step++))
-    if (!happening.found) return playSound(twinkle(0.7), 0.1)
-    sayHello(happening.found)
-    found = [...game.found]
-    if (!game.complete || done) return
+    const { type } = happening
+    if (type === 'eat') playSound(munch)
+    else if (type === 'star') playSound(twinkle(0.95))
+    else if (type === 'crow') playSound(caw)
+    else if (type === 'splash') playSound(splash)
+    else if (type === 'leap' || type === 'swap') playSound(swoosh)
+    else if (type === 'close') playSound(bloop)
+    else if (type === 'wish') {
+      wish = game.wish.map((w) => ({ ...w }))
+      turn++
+      playSound(ding)
+    } else if (type === 'win') win()
+    else if (type === 'knock') {
+      const { what, id } = happening
+      if (what === 'empty') playSound(bloop)
+      else if (what === 'wrong') playSound(hum)
+      else playSound(pop(step++))
+      if (what === 'star') playSound(twinkle(0.7), 0.1)
+      if (what !== 'found' || !id) return
+      sayHello(id)
+      wish = game.wish.map((w) => ({ ...w }))
+      // 走路的关找齐了，门开了
+      if (game.house?.ready) playSound(ding, 0.5)
+    }
+  }
+
+  function win() {
     done = true
     reminder.stop()
-    game.hinted = null
     // 先看看最后一个蹦出来的是什么
-    later(2.4, () => {
+    later(plan.kind === 'walk' ? 1.2 : 2.4, () => {
       party = true
       playSound(fanfare)
     })
@@ -120,18 +145,24 @@
 
 <canvas bind:this={canvas} onpointerdown={ondown}></canvas>
 
-<div class="friends" role="img" aria-label="要找的：{wanted.map((id) => pictures[id].name).join('、')}">
-  {#each wanted as id (id)}
-    <img src={pictures[id].image} alt="" class={{ found: found.includes(id) }} />
-  {/each}
+<div class="friends" role="img" aria-label="要找的：{wish.map(({ id }) => pictures[id].name).join('、')}">
+  {#key turn}
+    <div class={['wish', { card: !shadowy }]}>
+      {#each wish as { id, got }, i (i)}
+        <span class={{ got, shadowy }}>
+          <img src={pictures[id].image} alt="" />
+          {#if got && !shadowy}<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" /><path d="m11 21 6 6 12-13" /></svg>{/if}
+        </span>
+      {/each}
+    </div>
+  {/key}
 </div>
 
 {#if party}
   <Party
-    friends={wanted.map((id) => pictures[id])}
-    onpoke={(i) => sayHello(wanted[i], pop(i))}
+    friends={guests.map((id) => pictures[id])}
+    onpoke={(i) => sayHello(guests[i], pop(i))}
     {level}
-    levels={plans.length}
     {...ending}
   />
 {/if}
@@ -156,21 +187,68 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: clamp(2px, 1vw, 10px);
     pointer-events: none;
   }
 
-  .friends img {
+  .wish {
+    display: flex;
+    justify-content: center;
+    gap: clamp(2px, 1vw, 10px);
+    min-width: 0;
+  }
+
+  /* 照着牌子顶：白底，看得清楚 */
+  .card {
+    padding: 4px 10px;
+    border-radius: 22px;
+    background: #fff;
+    border: 4px solid #f9b87f;
+    animation: arrive 0.5s cubic-bezier(0.3, 1.6, 0.5, 1);
+  }
+
+  .wish span {
+    position: relative;
     flex: 0 1 56px;
     min-width: 0;
+  }
+
+  .card span {
+    flex-basis: 48px;
+  }
+
+  .wish img {
+    display: block;
+    width: 100%;
+  }
+
+  .shadowy:not(.got) img {
     filter: brightness(0);
     opacity: 0.16;
   }
 
-  .friends img.found {
-    filter: none;
-    opacity: 1;
+  .shadowy.got {
     animation: arrive 0.6s cubic-bezier(0.3, 1.8, 0.5, 1);
+  }
+
+  .card .got img {
+    opacity: 0.35;
+  }
+
+  .card svg {
+    position: absolute;
+    right: -4%;
+    bottom: -4%;
+    width: 62%;
+    fill: #58bd55;
+    animation: arrive 0.4s cubic-bezier(0.3, 1.8, 0.5, 1);
+  }
+
+  .card path {
+    fill: none;
+    stroke: #fff;
+    stroke-width: 5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
   }
 
   @keyframes arrive {

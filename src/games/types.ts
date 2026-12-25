@@ -22,8 +22,6 @@ export interface Game {
   icon: string
   /** 首页卡片底色 */
   color: string
-  /** 做好了几关，不写就是全部十二关 */
-  levels?: number
   /** 点进去时才加载 */
   load: () => Promise<{ default: Component<GameProps> }>
 }
